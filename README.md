@@ -1,4 +1,4 @@
-# Gaia AI Harness
+# Gaia
 
 Gaia is a small local chat interface for OpenAI-compatible chat APIs.
 
@@ -12,7 +12,7 @@ You can also run it from a terminal:
 python App\Backend\Gaia.py
 ```
 
-Then open `http://127.0.0.1:8000`. The harness binds only to your computer.
+Then open `http://127.0.0.1:8000`. Gaia is accessible only on your computer.
 
 To use a different port, pass it as an argument, for example `Start Gaia.bat 8080`.
 
@@ -48,9 +48,9 @@ GAIA_SYSTEM_PROMPT=""
 
 You can edit `.env` directly or provide the same variables in your shell. Environment variables set in the shell override values from `.env` and are never written to disk or returned to the browser.
 
-The saved API key lives in `.env` in plain text and is never returned to the browser after saving. Do not use this harness on a shared Windows account if that is a concern. Chat history stays in the current browser session and is not saved by Gaia.
+The saved API key lives in `.env` in plain text and is never returned to the browser after saving. Do not use Gaia on a shared Windows account if that is a concern. Chat history stays in the current browser session and is not saved by Gaia.
 
-The harness uses the standard `POST /chat/completions` endpoint under the configured API base URL.
+Gaia uses the standard `POST /chat/completions` endpoint under the configured API base URL.
 
 ## Updates
 

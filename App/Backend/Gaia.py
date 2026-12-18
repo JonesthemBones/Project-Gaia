@@ -44,7 +44,7 @@ ENV_KEYS = {
 }
 
 ENV_HEADER = (
-    "# Gaia AI Harness configuration\n"
+    "# Gaia configuration\n"
     "# Generated automatically by Gaia. Edits made in Settings are saved here.\n"
 )
 
@@ -325,7 +325,7 @@ def validate_messages(messages: object) -> list[dict]:
 
 
 class GaiaHandler(BaseHTTPRequestHandler):
-    server_version = "GaiaHarness/1.0"
+    server_version = "Gaia/1.0"
 
     def do_GET(self) -> None:
         if self.path == "/":
@@ -421,18 +421,18 @@ class GaiaHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run the local Gaia AI harness.")
+    parser = argparse.ArgumentParser(description="Run Gaia locally.")
     parser.add_argument("--port", type=int, default=8000, help="Local web UI port (default: 8000).")
     args = parser.parse_args()
     env_text = ensure_env_file()
     print("Configuration file ready at {}".format(ENV_PATH))
     server = ThreadingHTTPServer(("127.0.0.1", args.port), GaiaHandler)
-    print("Gaia AI harness is running at http://127.0.0.1:{}/".format(args.port))
+    print("Gaia is running at http://127.0.0.1:{}/".format(args.port))
     print("Connect to any OpenAI-compatible API in Settings.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\nStopping Gaia AI harness.")
+        print("\nStopping Gaia.")
     finally:
         server.server_close()
 

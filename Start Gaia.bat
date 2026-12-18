@@ -28,7 +28,7 @@ if not exist "App\Backend\Gaia.py" (
   exit /b 1
 )
 
-echo Starting Gaia AI Harness...
+echo Starting Gaia...
 echo Local address: %URL%
 echo.
 echo A browser window will open automatically.
