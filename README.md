@@ -46,9 +46,9 @@ The harness uses the standard `POST /chat/completions` endpoint under the config
 
 ## Updates
 
-The standalone updater is `GaiaUpdater.py`, alongside `Start Gaia.bat`. Gaia checks the public GitHub repository for app updates when it starts. If an update is available, you can choose **Update Gaia** or dismiss the notice. Updates are never installed automatically.
+The standalone updater is `GaiaUpdater.py`, alongside `Start Gaia.bat`. Gaia checks `origin/main` when it starts. Automatic updates require Git and a clone of this repository with GitHub access configured. Git uses its existing credential helper; Gaia does not store a GitHub token. If an update is available, you can choose **Update Gaia** or dismiss the notice. Updates are never installed automatically.
 
-Before replacing app files, Gaia saves their previous contents under `Data/updates/backups/`. Your `.env` settings and existing files in `Data/` are not overwritten. Restart Gaia after an update to load the new files. Checking for updates requires an internet connection; you can also check again from **Settings**.
+Updates are applied only as a fast-forward when tracked files have no local changes. Before updating, Gaia backs up its app files under `Data/updates/backups/`. Your `.env` settings and existing files in `Data/` are not overwritten. Restart Gaia after an update to load the new files. Checking for updates requires an internet connection; you can also check again from **Settings**.
 
 ## Test
 
