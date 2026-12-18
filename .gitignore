@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.venv/
+App/test_gaia.py
+Data/config.json
+*.db
+*.db-*
+*.key
+*.key.*
+Eclipse_Rules.txt
+/1A Eclipse-FOR REFERENCE ONLY

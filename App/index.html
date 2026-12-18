@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <title>Gaia AI Harness</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Gaia AI Harness home">
+          <span class="brand-mark">G</span>
+          <span><strong>Gaia</strong><small>AI HARNESS</small></span>
+        </a>
+        <div class="topbar-right">
+          <span class="connection-dot" id="connection-dot"></span>
+          <span id="connection-label">Loading settings</span>
+          <button class="settings-toggle" id="settings-toggle" type="button" aria-expanded="false">
+            Settings
+          </button>
+        </div>
+      </header>
+
+      <section class="settings-panel" id="settings-panel" hidden>
+        <div class="settings-heading">
+          <div>
+            <p class="eyebrow">CONNECTION</p>
+            <h1>Model settings</h1>
+          </div>
+          <button class="icon-button" id="close-settings" type="button" aria-label="Close settings">×</button>
+        </div>
+        <form id="settings-form">
+          <label>
+            API base URL
+            <input id="base-url" name="base_url" type="url" required placeholder="https://your-provider.example/v1">
+            <small>OpenAI-compatible API URL. Can also be set with GAIA_BASE_URL.</small>
+          </label>
+          <label>
+            Model
+            <input id="model" name="model" type="text" required placeholder="Enter a model ID">
+            <small>Model ID supported by the selected API. Can also be set with GAIA_MODEL.</small>
+          </label>
+          <label>
+            API key <span class="optional">optional</span>
+            <input id="api-key" name="api_key" type="password" autocomplete="new-password" placeholder="Leave blank to keep the saved key">
+            <small id="key-status">Saved in this app's local .env file, or supplied through GAIA_API_KEY.</small>
+          </label>
+          <label class="checkbox-row">
+            <input id="clear-api-key" name="clear_api_key" type="checkbox">
+            Clear saved API key
+          </label>
+          <div class="field-pair">
+            <label>
+              Temperature
+              <input id="temperature" name="temperature" type="number" min="0" max="2" step="0.1" required>
+            </label>
+            <label>
+              Max response tokens
+              <input id="max-tokens" name="max_tokens" type="number" min="1" max="32768" step="1" required>
+            </label>
+          </div>
+          <label>
+            System prompt <span class="optional">optional</span>
+            <textarea id="system-prompt" name="system_prompt" rows="3" placeholder="How should the assistant respond?"></textarea>
+          </label>
+          <p class="form-error" id="settings-error" role="alert"></p>
+          <button class="primary-button" type="submit" id="save-settings">Save settings</button>
+        </form>
+      </section>
+
+      <section class="chat">
+        <div class="chat-heading">
+          <div>
+            <p class="eyebrow">YOUR PRIVATE WORKSPACE</p>
+            <h1>Start a conversation</h1>
+            <p class="subheading">Connect to any OpenAI-compatible chat API.</p>
+          </div>
+          <button class="clear-button" id="clear-chat" type="button">Clear chat</button>
+        </div>
+        <div class="messages" id="messages" aria-live="polite">
+          <div class="welcome" id="welcome">
+            <div class="welcome-icon">✳</div>
+            <h2>What would you like to explore?</h2>
+            <p>Your chat stays in this browser session.</p>
+          </div>
+        </div>
+        <form class="composer" id="chat-form">
+          <label class="visually-hidden" for="prompt">Message</label>
+          <textarea id="prompt" rows="1" placeholder="Message Gaia..." required></textarea>
+          <button class="send-button" id="send-button" type="submit" aria-label="Send message">
+            <span>Send</span><span aria-hidden="true">↑</span>
+          </button>
+        </form>
+        <p class="chat-footnote">Check your model provider's terms before sharing sensitive information.</p>
+      </section>
+    </main>
+  </body>
+</html>
