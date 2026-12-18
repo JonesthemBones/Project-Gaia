@@ -4,8 +4,7 @@
 __pycache__/
 *.py[cod]
 .venv/
-App/Tests/test_gaia.py
-App/Tests/test_updates.py
+/App/Tests/
 Data/config.json
 Data/updates/
 *.db
@@ -14,3 +13,4 @@ Data/updates/
 *.key.*
 Eclipse_Rules.txt
 /1A) FOR REFERENCE ONLY
+/release_build/

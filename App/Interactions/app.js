@@ -63,11 +63,11 @@ async function checkForUpdates() {
       updateNotice.hidden = false;
       applyUpdateButton.hidden = false;
       document.querySelector("#update-notice strong").textContent = "Gaia update available";
-      updateMessage.textContent = `Version ${result.latest_commit} includes updates to ${result.files.length} app file(s). Your .env and existing Data files will be left untouched; replaced app files will be backed up.`;
-      updateStatus.textContent = `Update ${result.latest_commit} is ready to install when you are.`;
+      updateMessage.textContent = `Version ${result.latest_version} includes updates to ${result.files.length} app file(s). Your .env and existing Data files will be left untouched; replaced app files will be backed up.`;
+      updateStatus.textContent = `Update ${result.latest_version} is ready to install when you are.`;
     } else {
       updateNotice.hidden = true;
-      updateStatus.textContent = `Gaia is up to date (${result.latest_commit}).`;
+      updateStatus.textContent = `Gaia is up to date (${result.latest_version}).`;
     }
   } catch (error) {
     updateStatus.textContent = `Could not check for updates: ${error.message}`;
@@ -95,12 +95,12 @@ async function applyUpdate() {
     updateAvailable = false;
     if (result.updated) {
       document.querySelector("#update-notice strong").textContent = "Gaia updated";
-      updateMessage.textContent = `Updated ${result.files.length} app file(s). Previous versions were backed up to ${result.backup_path}. Restart Gaia to use the update.`;
+      updateMessage.textContent = `Updated to version ${result.latest_version}. Previous files were backed up to ${result.backup_path}. Restart Gaia to use the update.`;
       updateStatus.textContent = "Update installed. Restart Gaia to finish.";
       applyUpdateButton.hidden = true;
     } else {
       updateNotice.hidden = true;
-      updateStatus.textContent = `Gaia is already up to date (${result.latest_commit}).`;
+      updateStatus.textContent = `Gaia is already up to date (${result.latest_version}).`;
     }
   } catch (error) {
     updateMessage.textContent = `Update failed: ${error.message}`;

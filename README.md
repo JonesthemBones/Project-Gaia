@@ -54,14 +54,12 @@ Gaia uses the standard `POST /chat/completions` endpoint under the configured AP
 
 Assistant replies display common Markdown formatting, code blocks, tables, links, and images. Images load only from HTTP(S) URLs or embedded PNG, JPEG, GIF, WebP, and AVIF data; external images are requested from their source host without a referrer. Raw HTML and unsafe link/image schemes are not activated.
 
+## Build a release
+
+The release version is stored in `VERSION`. Run `python build_release.py` to create `release_build/Gaia-v<version>.zip` and its SHA-256 checksum. The archive contains only the app files, README, and license; it excludes Git metadata, settings, and user data. Pushing a matching `v<version>` tag runs the GitHub Actions workflow, builds the release assets, and publishes a GitHub Release.
+
 ## Updates
 
-The standalone updater is `GaiaUpdater.py`, alongside `Start Gaia.bat`. Gaia checks `origin/main` when it starts. Automatic updates require Git and a clone of this repository with GitHub access configured. A ZIP download does not contain Git metadata, so it cannot use the automatic updater; download a Git client and run `git clone https://github.com/JonesthemBones/Project-Gaia.git` to get an update-enabled copy. Git uses its existing credential helper; Gaia does not store a GitHub token. If an update is available, you can choose **Update Gaia** or dismiss the notice. Updates are never installed automatically.
+The standalone updater is `GaiaUpdater.py`, alongside `Start Gaia.bat`. Gaia checks the latest stable GitHub Release when it starts and when you ask it to check in Settings. It downloads the versioned ZIP and its SHA-256 checksum from the GitHub Releases API; Git is not required, and ZIP-installed copies can update too. If an update is available, you can choose **Update Gaia** or dismiss the notice. Updates are never installed automatically.
 
-Updates are applied only as a fast-forward when tracked files have no local changes. Before updating, Gaia backs up its app files under `Data/updates/backups/`. Your `.env` settings and existing files in `Data/` are not overwritten. Restart Gaia after an update to load the new files. Checking for updates requires an internet connection; you can also check again from **Settings**.
-
-## Test
-
-```powershell
-python -m unittest discover -s App\Tests -p "test_*.py"
-```
+Before updating, Gaia verifies the release ZIP against its checksum and backs up replaced app files under `Data/updates/backups/`. Your `.env` settings and existing files in `Data/` are not overwritten. Restart Gaia after an update to load the new files. Checking for updates requires an internet connection; you can also check again from **Settings**.
