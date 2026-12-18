@@ -62,6 +62,25 @@ h1, h2, p { margin-top: 0; }
 .message.user { margin-left: auto; border-color: rgba(183,164,255,.18); background: rgba(183,164,255,.09); }
 .message.error { border-color: rgba(255,123,130,.4); color: #ffadb1; }
 .message-label { display: block; margin-bottom: 5px; color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; }
+.markdown-content { white-space: normal; }
+.markdown-content > :first-child { margin-top: 0; }
+.markdown-content > :last-child { margin-bottom: 0; }
+.markdown-content p { margin: 8px 0; }
+.markdown-content h1, .markdown-content h2, .markdown-content h3,
+.markdown-content h4, .markdown-content h5, .markdown-content h6 { margin: 14px 0 7px; font-size: 1.08em; }
+.markdown-content ul, .markdown-content ol { margin: 8px 0; padding-left: 24px; }
+.markdown-content blockquote { margin: 10px 0; padding: 2px 12px; border-left: 3px solid var(--accent); color: var(--muted); }
+.markdown-content pre { overflow-x: auto; margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #101015; }
+.markdown-content pre code { white-space: pre; }
+.markdown-content .inline-code { padding: 1px 4px; border-radius: 4px; background: rgba(255,255,255,.08); }
+.markdown-content a { color: #c6b8ff; }
+.markdown-image { display: block; max-width: 100%; max-height: 520px; height: auto; margin: 8px 0; border-radius: 8px; object-fit: contain; }
+.markdown-table-wrap { max-width: 100%; overflow-x: auto; margin: 10px 0; }
+.markdown-content table { border-collapse: collapse; }
+.markdown-content th, .markdown-content td { padding: 6px 9px; border: 1px solid var(--line); text-align: left; }
+.markdown-content .align-center { text-align: center; }
+.markdown-content .align-right { text-align: right; }
+.markdown-content th { background: rgba(255,255,255,.05); }
 .composer { display: flex; align-items: flex-end; gap: 10px; padding: 10px; border: 1px solid #34343f; border-radius: 15px; background: rgba(25,25,32,.92); box-shadow: 0 12px 40px rgba(0,0,0,.2); }
 .composer:focus-within { border-color: rgba(183,164,255,.55); }
 .composer textarea { flex: 1; min-height: 42px; max-height: 160px; resize: none; padding: 12px 8px; border: 0; outline: 0; color: #f0eff5; background: transparent; font-size: 13px; line-height: 1.4; }

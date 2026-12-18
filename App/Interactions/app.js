@@ -118,11 +118,23 @@ function addMessage(role, content, isError = false) {
   label.className = "message-label";
   label.textContent = isError ? "Error" : role === "user" ? "You" : "Gaia";
   const text = document.createElement("div");
-  text.textContent = content;
+  text.className = "message-content";
+  setMessageContent(text, role, content, isError);
   message.append(label, text);
   messagesElement.append(message);
   messagesElement.scrollTop = messagesElement.scrollHeight;
   return message;
+}
+
+function setMessageContent(element, role, content, isError = false) {
+  element.replaceChildren();
+  if (role === "assistant" && !isError && window.GaiaMarkdown) {
+    element.classList.add("markdown-content");
+    element.append(window.GaiaMarkdown.render(content));
+    return;
+  }
+  element.classList.remove("markdown-content");
+  element.textContent = content;
 }
 
 function setBusy(value) {
@@ -197,7 +209,11 @@ chatForm.addEventListener("submit", async (event) => {
       body: JSON.stringify({ messages: conversation }),
     });
     conversation.push({ role: "assistant", content: result.content });
-    thinkingMessage.querySelector("div").textContent = result.content;
+    setMessageContent(
+      thinkingMessage.querySelector(".message-content"),
+      "assistant",
+      result.content,
+    );
     setConnection(document.querySelector("#model").value || "Ready", "ready");
   } catch (error) {
     thinkingMessage.remove();

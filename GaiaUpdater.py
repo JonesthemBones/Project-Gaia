@@ -14,6 +14,7 @@ UPDATE_FILE_PATHS = (
     "GaiaUpdater.py",
     "App/Backend/Gaia.py",
     "App/Interactions/app.js",
+    "App/Interactions/markdown.js",
     "App/Pages/index.html",
     "App/Styling/style.css",
     "Start Gaia.bat",
@@ -57,7 +58,9 @@ def _run_git(args: list[str], failure_message: str, allow_failure: bool = False)
 def _validate_checkout() -> None:
     root_result = _run_git(
         ["rev-parse", "--show-toplevel"],
-        "Automatic updates require a Git checkout of Project Gaia.",
+        "Automatic updates require a Git checkout of Project Gaia. "
+        "ZIP downloads do not include Git metadata; clone the repository with Git "
+        "to enable automatic updates.",
     )
     try:
         repository_root = Path(root_result.stdout.strip()).resolve()

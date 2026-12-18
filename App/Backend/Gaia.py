@@ -7,8 +7,9 @@ import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Optional
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
 
@@ -271,6 +272,81 @@ def completion_endpoint(base_url: str) -> str:
     return base_url + "/chat/completions"
 
 
+def _image_reference(image: object) -> Optional[str]:
+    if isinstance(image, str):
+        return image
+    if not isinstance(image, dict):
+        return None
+    for key in ("url", "src"):
+        if isinstance(image.get(key), str):
+            return image[key]
+    for key in ("image_url", "image", "source"):
+        nested = image.get(key)
+        if isinstance(nested, (dict, str)):
+            return _image_reference(nested)
+    image_data = image.get("data") or image.get("b64_json")
+    if isinstance(image_data, str):
+        mime_type = image.get("mime_type") or image.get("media_type") or "image/png"
+        if mime_type not in (
+            "image/avif",
+            "image/gif",
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+        ):
+            raise ValueError("The model returned an unsupported image format.")
+        return "data:{};base64,{}".format(mime_type, image_data)
+    return None
+
+
+def _image_markdown(image: object) -> str:
+    reference = _image_reference(image)
+    if not isinstance(reference, str) or not reference.strip():
+        raise ValueError("The model returned an image without a displayable URL.")
+    destination = quote(reference.strip(), safe=":/?#[]@!$&'()*+,;=%")
+    return "![Image](<{}>)".format(destination)
+
+
+def _format_completion_content(content: object, images: object = None) -> str:
+    formatted = []
+    if isinstance(content, str):
+        formatted.append(content)
+    elif isinstance(content, list):
+        for part in content:
+            if not isinstance(part, dict):
+                raise ValueError("The model returned an unsupported content block.")
+            part_type = part.get("type")
+            if part_type in ("text", "output_text") or (
+                part_type is None and isinstance(part.get("text"), str)
+            ):
+                text = part.get("text")
+                if not isinstance(text, str):
+                    raise ValueError("The model returned an invalid text block.")
+                formatted.append(text)
+            elif part_type in ("image", "image_url") or any(
+                key in part for key in ("image", "image_url", "url")
+            ):
+                image = (
+                    part.get("image_url")
+                    or part.get("image")
+                    or part.get("url")
+                    or part
+                )
+                formatted.append(_image_markdown(image))
+            else:
+                raise ValueError("The model returned an unsupported content block.")
+    elif content is not None:
+        raise ValueError("The model returned a non-text response.")
+
+    if images is not None:
+        if not isinstance(images, list):
+            raise ValueError("The model returned an invalid image list.")
+        formatted.extend(_image_markdown(image) for image in images)
+    if not formatted:
+        raise ValueError("The model returned a non-text response.")
+    return "\n\n".join(formatted)
+
+
 def request_completion(config: dict, messages: list[dict]) -> str:
     request_messages = list(messages)
     if config["system_prompt"].strip():
@@ -301,12 +377,12 @@ def request_completion(config: dict, messages: list[dict]) -> str:
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
         raise ValueError("The model returned an invalid JSON response.") from error
     try:
-        content = result["choices"][0]["message"]["content"]
+        message = result["choices"][0]["message"]
     except (KeyError, IndexError, TypeError) as error:
         raise ValueError("The model response did not contain a chat message.") from error
-    if not isinstance(content, str):
-        raise ValueError("The model returned a non-text response.")
-    return content
+    if not isinstance(message, dict):
+        raise ValueError("The model response did not contain a chat message.")
+    return _format_completion_content(message.get("content"), message.get("images"))
 
 
 def validate_messages(messages: object) -> list[dict]:
@@ -332,6 +408,8 @@ class GaiaHandler(BaseHTTPRequestHandler):
             self._send_file("Pages/index.html", "text/html; charset=utf-8")
         elif self.path == "/app.js":
             self._send_file("Interactions/app.js", "text/javascript; charset=utf-8")
+        elif self.path == "/markdown.js":
+            self._send_file("Interactions/markdown.js", "text/javascript; charset=utf-8")
         elif self.path == "/style.css":
             self._send_file("Styling/style.css", "text/css; charset=utf-8")
         elif self.path == "/api/config":
@@ -413,7 +491,11 @@ class GaiaHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(content_length))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'self'; connect-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:")
+        content_security_policy = (
+            "default-src 'self'; connect-src 'self'; style-src 'self'; "
+            "script-src 'self'; img-src 'self' data: http: https:"
+        )
+        self.send_header("Content-Security-Policy", content_security_policy)
         self.send_header("X-Frame-Options", "DENY")
 
     def log_message(self, format: str, *args: object) -> None:
