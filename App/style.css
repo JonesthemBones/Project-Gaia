@@ -40,6 +40,14 @@ button { color: inherit; }
 .settings-toggle { margin-left: 14px; padding: 9px 14px; border-radius: 9px; font-size: 12px; font-weight: 600; }
 .settings-toggle:hover, .clear-button:hover { border-color: #555361; background: rgba(255,255,255,.06); }
 
+.update-notice { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: 18px 0 -48px; padding: 14px 16px; border: 1px solid rgba(183,164,255,.3); border-radius: 12px; background: rgba(183,164,255,.07); }
+.update-notice[hidden] { display: none; }
+.update-notice strong { font-size: 12px; }
+.update-notice p { margin: 5px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.update-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
+.update-actions .settings-toggle { margin: 0; }
+.update-actions .primary-button { min-height: 35px; padding: 0 12px; }
+
 .chat { width: min(100%, 740px); margin: 80px auto 0; }
 .chat-heading { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 28px; }
 .eyebrow { margin: 0 0 9px; color: var(--accent); font-size: 10px; font-weight: 700; letter-spacing: 1.5px; }
@@ -83,6 +91,10 @@ button:disabled { cursor: wait; opacity: .58; }
 .form-error { min-height: 0; margin: 0; color: #ff9399; font-size: 11px; line-height: 1.5; }
 .form-error:empty { display: none; }
 .primary-button { min-height: 42px; font-size: 12px; }
+.update-settings { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
+.update-settings h2 { margin: 0 0 8px; font-size: 13px; }
+.update-settings p { margin: 0 0 12px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.update-settings .settings-toggle { margin: 0; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; clip-path: inset(50%); }
 
 @media (max-width: 600px) {
@@ -90,6 +102,7 @@ button:disabled { cursor: wait; opacity: .58; }
   .chat { margin-top: 52px; }
   .chat h1 { font-size: 25px; }
   .chat-heading { align-items: flex-start; }
+  .update-notice { align-items: flex-start; flex-direction: column; margin-bottom: -24px; }
   .messages { min-height: 300px; max-height: calc(100vh - 325px); }
   .settings-panel { padding: 24px 20px; }
 }

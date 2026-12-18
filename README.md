@@ -44,6 +44,12 @@ The saved API key lives in `.env` in plain text and is never returned to the bro
 
 The harness uses the standard `POST /chat/completions` endpoint under the configured API base URL.
 
+## Updates
+
+The standalone updater is `GaiaUpdater.py`, alongside `Start Gaia.bat`. Gaia checks the public GitHub repository for app updates when it starts. If an update is available, you can choose **Update Gaia** or dismiss the notice. Updates are never installed automatically.
+
+Before replacing app files, Gaia saves their previous contents under `Data/updates/backups/`. Your `.env` settings and existing files in `Data/` are not overwritten. Restart Gaia after an update to load the new files. Checking for updates requires an internet connection; you can also check again from **Settings**.
+
 ## Test
 
 ```powershell

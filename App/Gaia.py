@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -13,6 +14,11 @@ from urllib.request import Request, urlopen
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 APP_DIR = Path(__file__).resolve().parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+from GaiaUpdater import UpdateError, apply_update, check_for_updates
+
+
 ENV_PATH = ROOT_DIR / ".env"
 LEGACY_CONFIG_PATH = ROOT_DIR / "Data" / "config.json"
 CONFIG_LOCK = threading.Lock()
@@ -333,6 +339,11 @@ class GaiaHandler(BaseHTTPRequestHandler):
                 self._send_json(200, public_config())
             except (OSError, ValueError, json.JSONDecodeError) as error:
                 self._send_json(500, {"error": "Could not read configuration: " + str(error)})
+        elif self.path == "/api/updates":
+            try:
+                self._send_json(200, check_for_updates())
+            except UpdateError as error:
+                self._send_json(502, {"error": str(error)})
         else:
             self._send_json(404, {"error": "Not found."})
 
@@ -345,8 +356,12 @@ class GaiaHandler(BaseHTTPRequestHandler):
                 messages = validate_messages(payload.get("messages"))
                 answer = request_completion(load_config(), messages)
                 self._send_json(200, {"content": answer})
+            elif self.path == "/api/updates":
+                self._send_json(200, apply_update())
             else:
                 self._send_json(404, {"error": "Not found."})
+        except UpdateError as error:
+            self._send_json(502, {"error": str(error)})
         except ClientError as error:
             self._send_json(400, {"error": str(error)})
         except HTTPError as error:

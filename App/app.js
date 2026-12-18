@@ -9,9 +9,15 @@ const welcomeElement = document.querySelector("#welcome");
 const sendButton = document.querySelector("#send-button");
 const connectionLabel = document.querySelector("#connection-label");
 const connectionDot = document.querySelector("#connection-dot");
+const updateNotice = document.querySelector("#update-notice");
+const updateMessage = document.querySelector("#update-message");
+const updateStatus = document.querySelector("#update-status");
+const checkUpdatesButton = document.querySelector("#check-updates");
+const applyUpdateButton = document.querySelector("#apply-update");
 
 let conversation = [];
 let busy = false;
+let updateAvailable = false;
 
 function showSettings(show) {
   settingsPanel.hidden = !show;
@@ -47,6 +53,63 @@ function updateSettingsForm(config) {
   if (config.model) setConnection(config.model, "ready");
 }
 
+async function checkForUpdates() {
+  checkUpdatesButton.disabled = true;
+  updateStatus.textContent = "Checking GitHub for updates...";
+  try {
+    const result = await requestJson("/api/updates");
+    updateAvailable = result.available;
+    if (updateAvailable) {
+      updateNotice.hidden = false;
+      applyUpdateButton.hidden = false;
+      document.querySelector("#update-notice strong").textContent = "Gaia update available";
+      updateMessage.textContent = `Version ${result.latest_commit} includes updates to ${result.files.length} app file(s). Your .env and existing Data files will be left untouched; replaced app files will be backed up.`;
+      updateStatus.textContent = `Update ${result.latest_commit} is ready to install when you are.`;
+    } else {
+      updateNotice.hidden = true;
+      updateStatus.textContent = `Gaia is up to date (${result.latest_commit}).`;
+    }
+  } catch (error) {
+    updateStatus.textContent = `Could not check for updates: ${error.message}`;
+    if (!updateAvailable) updateNotice.hidden = true;
+  } finally {
+    checkUpdatesButton.disabled = false;
+  }
+}
+
+async function applyUpdate() {
+  if (!updateAvailable || applyUpdateButton.disabled) return;
+  const confirmed = window.confirm(
+    "Gaia will back up the app files it replaces under Data/updates/backups. Your .env settings and existing Data files will be left untouched. You will need to restart Gaia after the update. Continue?"
+  );
+  if (!confirmed) return;
+
+  applyUpdateButton.disabled = true;
+  updateMessage.textContent = "Downloading and verifying the update...";
+  updateStatus.textContent = "Installing update...";
+  try {
+    const result = await requestJson("/api/updates", {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    updateAvailable = false;
+    if (result.updated) {
+      document.querySelector("#update-notice strong").textContent = "Gaia updated";
+      updateMessage.textContent = `Updated ${result.files.length} app file(s). Previous versions were backed up to ${result.backup_path}. Restart Gaia to use the update.`;
+      updateStatus.textContent = "Update installed. Restart Gaia to finish.";
+      applyUpdateButton.hidden = true;
+    } else {
+      updateNotice.hidden = true;
+      updateStatus.textContent = `Gaia is already up to date (${result.latest_commit}).`;
+    }
+  } catch (error) {
+    updateMessage.textContent = `Update failed: ${error.message}`;
+    updateStatus.textContent = "The update could not be installed.";
+  } finally {
+    applyUpdateButton.disabled = false;
+  }
+}
+
 function addMessage(role, content, isError = false) {
   welcomeElement.hidden = true;
   const message = document.createElement("article");
@@ -71,6 +134,11 @@ function setBusy(value) {
 
 settingsToggle.addEventListener("click", () => showSettings(settingsPanel.hidden));
 document.querySelector("#close-settings").addEventListener("click", () => showSettings(false));
+checkUpdatesButton.addEventListener("click", checkForUpdates);
+applyUpdateButton.addEventListener("click", applyUpdate);
+document.querySelector("#dismiss-update").addEventListener("click", () => {
+  updateNotice.hidden = true;
+});
 document.querySelector("#clear-chat").addEventListener("click", () => {
   conversation = [];
   messagesElement.replaceChildren(welcomeElement);
@@ -161,6 +229,7 @@ async function initialize() {
     setConnection("Settings unavailable", "error");
     addMessage("assistant", error.message, true);
   }
+  checkForUpdates();
 }
 
 initialize();
