@@ -12,8 +12,8 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
-APP_DIR = Path(__file__).resolve().parent
+ROOT_DIR = Path(__file__).resolve().parent.parent.parent
+APP_DIR = ROOT_DIR / "App"
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 from GaiaUpdater import UpdateError, apply_update, check_for_updates
@@ -329,11 +329,11 @@ class GaiaHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         if self.path == "/":
-            self._send_file("index.html", "text/html; charset=utf-8")
+            self._send_file("Pages/index.html", "text/html; charset=utf-8")
         elif self.path == "/app.js":
-            self._send_file("app.js", "text/javascript; charset=utf-8")
+            self._send_file("Interactions/app.js", "text/javascript; charset=utf-8")
         elif self.path == "/style.css":
-            self._send_file("style.css", "text/css; charset=utf-8")
+            self._send_file("Styling/style.css", "text/css; charset=utf-8")
         elif self.path == "/api/config":
             try:
                 self._send_json(200, public_config())

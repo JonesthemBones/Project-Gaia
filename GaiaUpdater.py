@@ -12,10 +12,10 @@ GITHUB_REPOSITORY = "JonesthemBones/Project-Gaia"
 GITHUB_BRANCH = "main"
 UPDATE_FILE_PATHS = (
     "GaiaUpdater.py",
-    "App/Gaia.py",
-    "App/app.js",
-    "App/index.html",
-    "App/style.css",
+    "App/Backend/Gaia.py",
+    "App/Interactions/app.js",
+    "App/Pages/index.html",
+    "App/Styling/style.css",
     "Start Gaia.bat",
 )
 UPDATE_TIMEOUT_SECONDS = 30

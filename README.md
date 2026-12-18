@@ -9,12 +9,20 @@ Double-click **`Start Gaia.bat`** in this folder. It starts Gaia in a separate "
 You can also run it from a terminal:
 
 ```powershell
-python App\Gaia.py
+python App\Backend\Gaia.py
 ```
 
 Then open `http://127.0.0.1:8000`. The harness binds only to your computer.
 
 To use a different port, pass it as an argument, for example `Start Gaia.bat 8080`.
+
+## Project layout
+
+- `App/Backend/`: Gaia server.
+- `App/Interactions/`: browser behavior.
+- `App/Pages/`: page markup.
+- `App/Styling/`: page styles.
+- `App/Tests/`: local test files.
 
 ## Configure
 
@@ -53,5 +61,5 @@ Updates are applied only as a fast-forward when tracked files have no local chan
 ## Test
 
 ```powershell
-python -m unittest discover -s App -p "test_*.py"
+python -m unittest discover -s App\Tests -p "test_*.py"
 ```

@@ -22,8 +22,8 @@ if not defined PY_CMD (
   exit /b 1
 )
 
-if not exist "App\Gaia.py" (
-  echo Could not find App\Gaia.py next to this booter.
+if not exist "App\Backend\Gaia.py" (
+  echo Could not find App\Backend\Gaia.py next to this booter.
   pause
   exit /b 1
 )
@@ -36,7 +36,7 @@ echo Keep the "Gaia Server" window open while using Gaia.
 echo Close that window or press Ctrl+C in it to stop Gaia.
 echo.
 
-start "Gaia Server" cmd /k "%PY_CMD% App\Gaia.py --port %PORT%"
+start "Gaia Server" cmd /k "%PY_CMD% App\Backend\Gaia.py --port %PORT%"
 
 powershell -NoProfile -Command "$url = '%URL%'; for ($i = 0; $i -lt 60; $i++) { try { Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 1 | Out-Null; break } catch { Start-Sleep -Milliseconds 250 } }; Start-Process $url"
 
