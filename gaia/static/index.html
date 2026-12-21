@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Project Gaia" />
   <meta name="application-name" content="Project Gaia" />
-  <meta name="theme-color" content="#141414" id="theme-color-meta" />
+  <meta name="theme-color" content="#000000" id="theme-color-meta" />
   <title>Project Gaia</title>
   <link rel="icon" type="image/svg+xml" href="/logo.svg" />
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
@@ -28,17 +28,17 @@
     media="print"
     onload="this.media='all'" />
 
-  <link rel="stylesheet" href="/static/tokens.css?v=61" />
+  <link rel="stylesheet" href="/static/tokens.css?v=62" />
   <link rel="stylesheet" href="/static/vendor/katex/katex.min.css?v=1" />
-  <link rel="stylesheet" href="/static/style.css?v=110" />
-  <link rel="stylesheet" href="/static/tool-steps.css?v=7" />
+  <link rel="stylesheet" href="/static/style.css?v=114" />
+  <link rel="stylesheet" href="/static/tool-steps.css?v=8" />
   <link rel="stylesheet" href="/static/message-controls.css?v=4" />
   <link rel="stylesheet" href="/static/chat-management.css?v=2" />
-  <link rel="stylesheet" href="/static/chat-modes.css?v=7" />
-  <link rel="stylesheet" href="/static/glass-dock.css?v=83" />
-  <link rel="stylesheet" href="/static/preloader.css?v=3" />
-  <link rel="stylesheet" href="/static/updates.css?v=2" />
-  <link rel="stylesheet" href="/static/claude-desktop.css?v=1" />
+  <link rel="stylesheet" href="/static/chat-modes.css?v=8" />
+  <link rel="stylesheet" href="/static/glass-dock.css?v=84" />
+  <link rel="stylesheet" href="/static/preloader.css?v=4" />
+  <link rel="stylesheet" href="/static/updates.css?v=4" />
+  <link rel="stylesheet" href="/static/claude-desktop.css?v=2" />
 
   <!-- Voice Conversation Mode Styles (Immune to cache) -->
   <style id="voice-mode-direct-styles">
@@ -78,10 +78,10 @@
     }
 
     .claude-waveform-btn.active {
-      color: #d97757 !important;
-      background: rgba(217, 119, 87, 0.16) !important;
-      border-color: rgba(217, 119, 87, 0.4) !important;
-      box-shadow: 0 0 12px rgba(217, 119, 87, 0.3) !important;
+      color: #62c8a6 !important;
+      background: rgba(98, 200, 166, 0.16) !important;
+      border-color: rgba(98, 200, 166, 0.4) !important;
+      box-shadow: 0 0 12px rgba(98, 200, 166, 0.3) !important;
     }
 
     .claude-waveform-btn.active .wave-bar {
@@ -157,8 +157,8 @@
       width: 28px;
       height: 28px;
       border-radius: 8px;
-      background: rgba(217, 119, 87, 0.16);
-      color: #d97757;
+      background: rgba(98, 200, 166, 0.16);
+      color: #62c8a6;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -223,8 +223,8 @@
     }
 
     .voice-master-switch input:checked + .voice-switch-slider {
-      background-color: #d97757;
-      border-color: #d97757;
+      background-color: #62c8a6;
+      border-color: #62c8a6;
     }
 
     .voice-master-switch input:checked + .voice-switch-slider::before {
@@ -256,15 +256,15 @@
       font-weight: 600;
       padding: 2px 6px;
       border-radius: 4px;
-      background: rgba(217, 119, 87, 0.14);
-      color: #d97757;
+      background: rgba(98, 200, 166, 0.14);
+      color: #62c8a6;
       letter-spacing: 0.3px;
     }
 
     .voice-timbre-selected-name {
       font-size: 11px;
       font-weight: 650;
-      color: #d97757;
+      color: #62c8a6;
     }
 
     /* Voice Models Options */
@@ -304,8 +304,8 @@
     }
 
     .voice-model-item.active {
-      background: rgba(217, 119, 87, 0.14);
-      border-color: rgba(217, 119, 87, 0.35);
+      background: rgba(98, 200, 166, 0.14);
+      border-color: rgba(98, 200, 166, 0.35);
     }
 
     .voice-model-info {
@@ -335,7 +335,7 @@
     }
 
     .voice-model-check {
-      color: #d97757;
+      color: #62c8a6;
       opacity: 0;
       flex-shrink: 0;
       transition: opacity 0.15s ease;
@@ -375,10 +375,10 @@
     }
 
     .voice-timbre-chip.active {
-      background: rgba(217, 119, 87, 0.18);
-      border-color: #d97757;
+      background: rgba(98, 200, 166, 0.18);
+      border-color: #62c8a6;
       color: #ffffff;
-      box-shadow: 0 0 8px rgba(217, 119, 87, 0.25);
+      box-shadow: 0 0 8px rgba(98, 200, 166, 0.25);
     }
 
     .timbre-name {
@@ -413,7 +413,7 @@
     }
 
     .voice-auto-speak-label input {
-      accent-color: #d97757;
+      accent-color: #62c8a6;
       cursor: pointer;
     }
 
@@ -437,16 +437,16 @@
     }
 
     .voice-preview-btn:hover {
-      border-color: #d97757;
-      color: #d97757;
-      background: rgba(217, 119, 87, 0.12);
+      border-color: #62c8a6;
+      color: #62c8a6;
+      background: rgba(98, 200, 166, 0.12);
     }
 
     .voice-preview-btn.playing {
-      background: #d97757 !important;
+      background: #62c8a6 !important;
       color: #ffffff !important;
-      border-color: #d97757 !important;
-      box-shadow: 0 0 10px rgba(217, 119, 87, 0.4);
+      border-color: #62c8a6 !important;
+      box-shadow: 0 0 10px rgba(98, 200, 166, 0.4);
     }
 
     .assistant-voice-bar {
@@ -455,15 +455,15 @@
       gap: 8px;
       margin-top: 10px;
       padding: 6px 10px;
-      background: rgba(217, 119, 87, 0.1);
-      border: 1px solid rgba(217, 119, 87, 0.28);
+      background: rgba(98, 200, 166, 0.1);
+      border: 1px solid rgba(98, 200, 166, 0.28);
       border-radius: 8px;
       font-size: 11px;
-      color: #d97757;
+      color: #62c8a6;
     }
 
     .assistant-voice-play-btn {
-      background: #d97757;
+      background: #62c8a6;
       color: #ffffff;
       border: none;
       border-radius: 50%;
@@ -579,8 +579,8 @@
               <span class="endpoint-text" id="gateway-url-text">http://localhost:5000/v1</span>
             </div>
             <div class="app-clients-row">
-              <div class="client-chip clickable-chip" id="chip-sillytavern" title="Click to toggle /chat/completions">
-                SillyTavern: <code>/chat/completions</code>
+              <div class="client-chip clickable-chip" id="chip-chat-completions" title="Click to toggle /chat/completions">
+                Chat Completions: <code>/chat/completions</code>
               </div>
               <div class="client-chip">API Key: <code>sk-gaia-local</code> (or any)</div>
             </div>
@@ -613,6 +613,7 @@
               <div class="filter-pills" id="model-filter-pills">
                 <button class="filter-btn active" data-filter="all">All Models</button>
                 <button class="filter-btn" data-filter="gemini">Gemini</button>
+                <button class="filter-btn" data-filter="custom">Custom</button>
               </div>
 
               <!-- Search Input (Centered in Middle on Phone) -->
@@ -636,6 +637,7 @@
                 <div class="claude-custom-select-menu models-provider-dropdown-menu" id="models-provider-dropdown-menu" role="listbox">
                   <button type="button" class="claude-select-option selected" data-filter="all">All Models</button>
                   <button type="button" class="claude-select-option" data-filter="gemini">Gemini</button>
+                  <button type="button" class="claude-select-option" data-filter="custom">Custom</button>
                 </div>
               </div>
             </div>
@@ -753,7 +755,10 @@
                   </button>
                   <div class="playground-settings-dropdown" id="playground-settings-dropdown">
                     <div class="settings-dropdown-header">
-                      <span>Parameters</span>
+                      <div class="settings-dropdown-tabs" role="tablist" aria-label="Playground settings">
+                        <button type="button" class="settings-dropdown-tab active" id="tab-pg-parameters" role="tab" aria-selected="true" aria-controls="panel-pg-parameters">Parameters</button>
+                        <button type="button" class="settings-dropdown-tab" id="tab-pg-custom-provider" role="tab" aria-selected="false" aria-controls="panel-pg-custom-provider">Custom Provider</button>
+                      </div>
                       <button type="button" class="btn-icon-close" id="btn-close-pg-settings" aria-label="Close">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                           <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -761,6 +766,7 @@
                         </svg>
                       </button>
                     </div>
+                    <div class="settings-dropdown-panel active" id="panel-pg-parameters" role="tabpanel" aria-labelledby="tab-pg-parameters">
                     <div class="settings-dropdown-body">
                       <!-- Configuring Model (Custom Select Dropdown) -->
                       <div class="param-group" id="param-model-selector-group">
@@ -871,6 +877,36 @@
                       </div>
                       <div class="param-save-status" id="model-settings-status"></div>
                     </div>
+                    </div>
+                    <div class="settings-dropdown-panel" id="panel-pg-custom-provider" role="tabpanel" aria-labelledby="tab-pg-custom-provider" hidden>
+                      <div class="settings-dropdown-body">
+                        <div class="param-group">
+                          <label for="custom-provider-name">Provider name</label>
+                          <input type="text" class="custom-provider-input" id="custom-provider-name" placeholder="My OpenAI-compatible provider" maxlength="80" />
+                        </div>
+                        <div class="param-group">
+                          <label for="custom-provider-url">API base URL</label>
+                          <input type="url" class="custom-provider-input" id="custom-provider-url" placeholder="https://api.example.com/v1" autocomplete="url" />
+                        </div>
+                        <div class="param-group">
+                          <label for="custom-provider-api-key">API key <span id="custom-provider-key-status" class="param-save-status"></span></label>
+                          <input type="password" class="custom-provider-input" id="custom-provider-api-key" placeholder="Saved encrypted; leave blank to keep current key" autocomplete="new-password" />
+                        </div>
+                        <div class="param-group">
+                          <div class="param-label-row">
+                            <label for="custom-provider-models">Available model IDs</label>
+                            <button type="button" class="btn btn-secondary btn-sm" id="btn-discover-custom-models">Fetch Models</button>
+                          </div>
+                          <textarea class="param-textarea" id="custom-provider-models" rows="5" placeholder="gpt-4o&#10;my-model (one model ID per line)"></textarea>
+                          <span class="param-save-status">Save the provider first, then fetch model IDs. IDs appear in the model picker under Custom.</span>
+                        </div>
+                        <div class="settings-dropdown-footer">
+                          <button type="button" class="btn btn-primary btn-sm" id="btn-save-custom-provider">Save Provider</button>
+                          <button type="button" class="btn btn-secondary btn-sm" id="btn-delete-custom-provider">Remove Provider</button>
+                        </div>
+                        <div class="param-save-status custom-provider-status" id="custom-provider-status" role="status"></div>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -947,7 +983,13 @@
                               <input type="text" class="select-search-input" id="model-filter-input"
                                 placeholder="Search models..." />
                             </div>
-                            <div id="select-options-list">
+                            <div class="model-select-tabs" id="model-select-tabs" role="tablist" aria-label="Model source">
+                              <button type="button" class="model-select-tab active" id="model-select-tab-default"
+                                role="tab" aria-selected="true" aria-controls="select-options-list" data-model-scope="default">Default Models</button>
+                              <button type="button" class="model-select-tab" id="model-select-tab-custom"
+                                role="tab" aria-selected="false" aria-controls="select-options-list" data-model-scope="custom">Custom Provider</button>
+                            </div>
+                            <div id="select-options-list" role="tabpanel" aria-labelledby="model-select-tab-default">
                               <!-- Rendered by app.js -->
                             </div>
                           </div>
@@ -1328,11 +1370,11 @@
                 </div>
 
                 <div class="updates-actions-group">
-                  <button type="button" class="btn-update-action secondary" id="btn-check-updates" title="Query GitHub remote origin for new commits">
+                  <button type="button" class="btn-update-action secondary" id="btn-check-updates" title="Check for the latest stable GitHub release">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
                     Check GitHub
                   </button>
-                  <button type="button" class="btn-update-action primary" id="btn-run-update" title="Pull updates from origin/main, verify code, and bypass Brave cache">
+                  <button type="button" class="btn-update-action primary" id="btn-run-update" title="Download and install the latest stable GitHub release">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path><path d="M16 16h5v5"></path></svg>
                     Update App
                   </button>
@@ -1347,15 +1389,15 @@
               <div class="updates-status-bar">
                 <div class="updates-chip">
                   <span>Version:</span>
-                  <strong id="updates-cur-version">v1.0.0-Gaia</strong>
+                  <strong id="updates-cur-version">Checking...</strong>
                 </div>
-                <a href="https://github.com/JonesthemBones/Project-Gaia" target="_blank" class="updates-chip" id="updates-cur-hash" title="Inspect commit on GitHub">
+                <a href="https://github.com/JonesthemBones/Project-Gaia/releases" target="_blank" rel="noopener noreferrer" class="updates-chip" id="updates-cur-hash" title="View GitHub releases">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"></circle><line x1="1.05" y1="12" x2="7" y2="12"></line><line x1="17.01" y1="12" x2="22.96" y2="12"></line></svg>
-                  <span id="updates-cur-short">main</span>
+                  <span id="updates-cur-short">Latest: checking...</span>
                 </a>
                 <div class="updates-chip">
-                  <span>Branch:</span>
-                  <strong>main</strong>
+                  <span>Channel:</span>
+                  <strong>Stable</strong>
                 </div>
                 <div class="updates-status-badge up-to-date" id="updates-remote-status">
                   <span class="status-pulse-dot"></span>
@@ -1373,13 +1415,13 @@
                     <span class="terminal-dot yellow" title="Minimize"></span>
                     <span class="terminal-dot green" title="Expand"></span>
                   </div>
-                  <span class="terminal-title">gaia@terminal: ~/core-sync</span>
+                  <span class="terminal-title">gaia@terminal: ~/releases</span>
                 </div>
 
                 <div class="terminal-tabs" role="tablist">
                   <button type="button" class="terminal-tab-btn" data-tab-index="0" role="tab">1. status</button>
-                  <button type="button" class="terminal-tab-btn active" data-tab-index="1" role="tab">2. check-origin</button>
-                  <button type="button" class="terminal-tab-btn" data-tab-index="2" role="tab">3. auto-pull</button>
+                  <button type="button" class="terminal-tab-btn active" data-tab-index="1" role="tab">2. check-release</button>
+                  <button type="button" class="terminal-tab-btn" data-tab-index="2" role="tab">3. install-release</button>
                   <button type="button" class="terminal-tab-btn" data-tab-index="3" role="tab">4. cache-bypass</button>
                 </div>
               </div>
@@ -1396,7 +1438,7 @@
               </div>
 
               <div class="terminal-footer-bar">
-                <span>Ready — JonesthemBones/Project-Gaia@main</span>
+                <span>Ready — JonesthemBones/Project-Gaia Releases</span>
                 <div class="terminal-footer-tools">
                   <button type="button" class="terminal-tool-btn" id="btn-replay-terminal" title="Replay terminal animation">Replay</button>
                   <button type="button" class="terminal-tool-btn" id="btn-copy-terminal" title="Copy console output">Copy Logs</button>
@@ -1431,12 +1473,12 @@
                       <span class="skiper-date-tag">October 5, 2026</span>
                     </div>
 
-                    <h4 class="skiper-card-title">Janitor Bio Studio, LightLines Backdrop, and System Update Engine</h4>
+                    <h4 class="skiper-card-title">Gaia Bio Studio, LightLines Backdrop, and System Update Engine</h4>
 
                     <ul class="skiper-features-list">
                       <li class="skiper-feature-item">
                         <span class="skiper-feature-tag feat">Feat</span>
-                        <div class="skiper-feature-text"><strong>Janitor Bio Studio:</strong> Autonomous Papercraft &amp; Tempe-compliant Bio Engine featuring 14 Google Fonts, responsive character card grids, unrestricted prompt synthesizer, and instant Supabase token fetcher.</div>
+                        <div class="skiper-feature-text"><strong>Gaia Bio Studio:</strong> Autonomous Papercraft &amp; Tempe-compliant Bio Engine featuring 14 Google Fonts, responsive character card grids, unrestricted prompt synthesizer, and instant Supabase token fetcher.</div>
                       </li>
                       <li class="skiper-feature-item">
                         <span class="skiper-feature-tag ui">UI/UX</span>
@@ -1580,7 +1622,7 @@
               <!-- Raw Git Commits Accordion -->
               <div class="skiper-raw-commits-card">
                 <button type="button" class="skiper-accordion-trigger" id="btn-toggle-raw-commits" aria-expanded="false">
-                  <span>Inspect Raw Git Commits (Live Repo HEAD)</span>
+                  <span>Latest GitHub Release Notes</span>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
                 </button>
                 <div class="skiper-commits-panel" id="skiper-raw-commits-panel">
@@ -1992,18 +2034,16 @@
 
               <!-- Section: Allowed Websites & Origins -->
               <div class="claude-settings-section-title" style="margin-top: 26px;">Allowed Websites &amp; Origins (CORS)</div>
-              <div class="claude-settings-row" data-search-text="allowed websites origins cors janitorai chub venus agnai sillytavern client" style="flex-direction: column; align-items: stretch; gap: 12px;">
+              <div class="claude-settings-row" data-search-text="allowed websites origins cors browser client" style="flex-direction: column; align-items: stretch; gap: 12px;">
                 <div class="claude-settings-row-label" style="max-width: 100%;">
                   <div class="claude-settings-item-title">Authorized Web Clients</div>
-                  <div class="claude-settings-item-desc">Add browser-based frontends (Janitor AI, LoreBary, Chub Venus, Agnai, LibreChat) that can send requests to your Project Gaia endpoint — no terminal needed.</div>
+                  <div class="claude-settings-item-desc">Add browser-based frontends such as LibreChat or Open WebUI that can send requests to your Project Gaia endpoint — no terminal needed.</div>
                 </div>
                 <div style="display: flex; flex-direction: column; gap: 10px;">
                   <!-- Quick Preset Chips -->
                   <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-                    <button type="button" class="btn btn-secondary btn-sm preset-origin-btn" data-origin="https://janitorai.com" style="font-size: 11px; padding: 3px 10px;">+ Janitor AI</button>
-                    <button type="button" class="btn btn-secondary btn-sm preset-origin-btn" data-origin="https://lorebary.com" style="font-size: 11px; padding: 3px 10px;">+ LoreBary</button>
-                    <button type="button" class="btn btn-secondary btn-sm preset-origin-btn" data-origin="https://venus.chub.ai" style="font-size: 11px; padding: 3px 10px;">+ Chub Venus</button>
-                    <button type="button" class="btn btn-secondary btn-sm preset-origin-btn" data-origin="https://agnai.chat" style="font-size: 11px; padding: 3px 10px;">+ Agnai Chat</button>
+                    <button type="button" class="btn btn-secondary btn-sm preset-origin-btn" data-origin="http://localhost:3000" style="font-size: 11px; padding: 3px 10px;">+ Localhost:3000</button>
+                    <button type="button" class="btn btn-secondary btn-sm preset-origin-btn" data-origin="http://localhost:8080" style="font-size: 11px; padding: 3px 10px;">+ Localhost:8080</button>
                   </div>
                   <!-- Custom Input Row -->
                   <div style="display: flex; gap: 8px;">
@@ -2019,10 +2059,10 @@
 
               <!-- Section: Gateway API Key Configuration -->
               <div class="claude-settings-section-title" style="margin-top: 26px;">Gateway API Key</div>
-              <div class="claude-settings-row" data-search-text="gateway api key token authorization sk-gaia-local custom key janitor" style="flex-direction: column; align-items: stretch; gap: 12px;">
+              <div class="claude-settings-row" data-search-text="gateway api key token authorization sk-gaia-local custom key browser client" style="flex-direction: column; align-items: stretch; gap: 12px;">
                 <div class="claude-settings-row-label" style="max-width: 100%;">
                   <div class="claude-settings-item-title">Custom Gateway API Key</div>
-                  <div class="claude-settings-item-desc">Configure the API Key for external clients (Janitor AI, SillyTavern, Cursor). You can customize it to any key (e.g. <code>sk-gaia-local</code>) or generate a new secure key.</div>
+                  <div class="claude-settings-item-desc">Configure the API Key for external clients (LibreChat, Open WebUI, Cursor). You can customize it to any key (e.g. <code>sk-gaia-local</code>) or generate a new secure key.</div>
                 </div>
                 <div style="display: flex; flex-direction: column; gap: 10px;">
                   <div style="display: flex; gap: 8px; align-items: center;">
@@ -2032,7 +2072,7 @@
                     <button type="button" class="btn btn-secondary btn-sm" id="btn-rotate-gateway-key" title="Generate New Key" style="white-space: nowrap; height: 34px; padding: 0 10px;">↻ Generate</button>
                   </div>
                   <div style="font-size: 11px; color: var(--text-muted);">
-                    Use this key in your Janitor AI API settings under <strong>API Key</strong> (or <code>Bearer &lt;key&gt;</code>).
+                    Use this key in your external chat client under <strong>API Key</strong> (or <code>Bearer &lt;key&gt;</code>).
                   </div>
                 </div>
               </div>
@@ -2055,10 +2095,10 @@
               <div class="claude-settings-section-title">OpenAI-Compatible Gateway</div>
 
               <!-- Row: Endpoint URL -->
-              <div class="claude-settings-row" data-search-text="gateway endpoint url openai port 5000 api base url cursor janitorai">
+              <div class="claude-settings-row" data-search-text="gateway endpoint url openai port 5000 api base url cursor librechat">
                 <div class="claude-settings-row-label">
                   <div class="claude-settings-item-title">Endpoint URL</div>
-                  <div class="claude-settings-item-desc">Universal OpenAI base URL on port 5000. Connect Janitor AI, SillyTavern, Cursor, or NextChat.</div>
+                  <div class="claude-settings-item-desc">Universal OpenAI base URL on port 5000. Connect LibreChat, Open WebUI, Cursor, or NextChat.</div>
                 </div>
                 <div class="claude-settings-row-control" style="flex: 1; max-width: 320px;">
                   <div class="user-profile-endpoint-row" id="profile-copy-endpoint" role="button" tabindex="0" title="Click to copy API endpoint" style="margin: 0; width: 100%;">
@@ -2245,7 +2285,7 @@
             <!-- Panel 7: Connectors -->
             <div class="claude-settings-panel" id="settings-panel-connectors" role="tabpanel">
               <div class="claude-settings-section-title">AI Provider Connectors</div>
-              <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 16px;">Project Gaia reverse-engineers Google Gemini frontier models into high-speed local APIs optimized for Janitor AI roleplay.</p>
+              <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 16px;">Project Gaia reverse-engineers Google Gemini frontier models into high-speed local APIs optimized for general chat applications.</p>
               <div class="claude-settings-connectors-grid" id="settings-connectors-grid">
                 <!-- Populated dynamically via JS -->
               </div>
@@ -2452,7 +2492,7 @@
   <script src="/static/reading-tools.js?v=1"></script>
   <script src="/static/follow-ups.js?v=1"></script>
   <script src="/static/preloader.js?v=2"></script>
-  <script src="/static/app.js?v=112"></script>
+  <script src="/static/app.js?v=115"></script>
   <script src="/static/glass-dock.js?v=83"></script>
   <script src="/static/updates-panel.js?v=2"></script>
 </body>

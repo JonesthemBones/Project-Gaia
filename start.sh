@@ -148,7 +148,7 @@ if ! "$PYTHON_BIN" -c "import starlette, uvicorn, httpx" 2>/dev/null; then
 fi
 
 # --lan: listen on all interfaces so phones / other PCs can connect (they log in with the gateway key).
-# --no-update: bypass automatic startup git pull.
+# --no-update: bypass the automatic GitHub release check.
 # Default is this machine only.
 ARGS=()
 for arg in "$@"; do
@@ -191,6 +191,11 @@ case "$1" in
             shift
         elif [ "$1" = "server" ]; then
             shift
+        fi
+
+        if [ "$GAIA_NO_UPDATE" != "1" ]; then
+            echo "  [*] Checking GitHub Releases..."
+            "$PYTHON_BIN" cli.py update --automatic
         fi
 
         # Cleanly terminate any stale processes holding port 5000

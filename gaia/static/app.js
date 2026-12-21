@@ -42,9 +42,9 @@ function showToast(message, type = 'info', duration = 3500) {
   toast.className = `toast toast-${type}`;
 
   const iconSvg = {
-    success: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>',
+    success: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#62c8a6" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>',
     error: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>',
-    info: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d97757" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>',
+    info: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#62c8a6" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>',
   }[type] || '';
 
   toast.innerHTML = `
@@ -1660,6 +1660,13 @@ async function fetchModels() {
       localStorage.setItem('gaia_selected_model', state.selectedModel);
     }
 
+    if (!modelSelectScopeInitialized && state.models.length > 0) {
+      const selectedModel = state.models.find(m => m.id.toLowerCase() === (state.selectedModel || '').toLowerCase());
+      modelSelectScope = isCustomProviderModel(selectedModel) ? 'custom' : 'default';
+      modelSelectScopeInitialized = true;
+      syncModelSelectScopeTabs();
+    }
+
     renderModels();
     renderCustomSelectOptions();
     renderParamModelSelectOptions();
@@ -1676,8 +1683,88 @@ async function fetchModels() {
   }
 }
 
+async function loadCustomProviderForm() {
+  const status = document.getElementById('custom-provider-status');
+  try {
+    const response = await fetch('/api/custom-provider');
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
+    document.getElementById('custom-provider-name').value = data.name || '';
+    document.getElementById('custom-provider-url').value = data.base_url || '';
+    document.getElementById('custom-provider-api-key').value = '';
+    document.getElementById('custom-provider-key-status').textContent = data.api_key_saved ? '(key saved)' : '(no key saved)';
+    document.getElementById('custom-provider-models').value = (data.models || []).join('\n');
+    if (status) {
+      status.textContent = '';
+      status.dataset.status = '';
+    }
+  } catch (error) {
+    if (status) {
+      status.textContent = `Could not load provider settings: ${error.message}`;
+      status.dataset.status = 'error';
+    }
+  }
+}
+
+async function saveCustomProvider() {
+  const status = document.getElementById('custom-provider-status');
+  const models = document.getElementById('custom-provider-models').value
+    .split(/[\n,]+/)
+    .map(model => model.trim())
+    .filter(Boolean);
+  const payload = {
+    name: document.getElementById('custom-provider-name').value.trim(),
+    base_url: document.getElementById('custom-provider-url').value.trim(),
+    api_key: document.getElementById('custom-provider-api-key').value,
+    models,
+  };
+  try {
+    const response = await fetch('/api/custom-provider', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
+    document.getElementById('custom-provider-api-key').value = '';
+    document.getElementById('custom-provider-key-status').textContent = data.api_key_saved ? '(key saved)' : '(no key saved)';
+    if (status) {
+      status.textContent = 'Provider saved.';
+      status.dataset.status = 'success';
+    }
+    await fetchModels();
+    showToast('Custom provider saved', 'success');
+  } catch (error) {
+    if (status) {
+      status.textContent = `Could not save provider: ${error.message}`;
+      status.dataset.status = 'error';
+    }
+    showToast(`Could not save provider: ${error.message}`, 'error');
+  }
+}
+
+async function discoverCustomProviderModels() {
+  const status = document.getElementById('custom-provider-status');
+  try {
+    const response = await fetch('/api/custom-provider/models', { method: 'POST' });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
+    document.getElementById('custom-provider-models').value = (data.models || []).join('\n');
+    if (status) {
+      status.textContent = `Found ${(data.models || []).length} model(s). Save Provider to apply them.`;
+      status.dataset.status = 'success';
+    }
+  } catch (error) {
+    if (status) {
+      status.textContent = `Could not fetch models: ${error.message}`;
+      status.dataset.status = 'error';
+    }
+  }
+}
+
 const PROVIDER_METAS = {
   gemini: { name: 'Gemini', icon: '/static/icons/gemini.svg' },
+  custom: { name: 'Custom', icon: '/static/logo.svg' },
 };
 
 let isScrollSpyLocked = false;
@@ -1686,7 +1773,35 @@ let scrollSpyUnlockTimer = null;
 const PROVIDER_DISPLAY_NAMES = {
   all: 'All Models',
   gemini: 'Gemini',
+  custom: 'Custom',
 };
+
+let modelSelectScope = 'default';
+let modelSelectScopeInitialized = false;
+
+function isCustomProviderModel(model) {
+  return String(model?.provider || '').toLowerCase() === 'custom';
+}
+
+function setModelSelectScope(scope) {
+  modelSelectScope = scope === 'custom' ? 'custom' : 'default';
+  modelSelectScopeInitialized = true;
+
+  syncModelSelectScopeTabs();
+}
+
+function syncModelSelectScopeTabs() {
+  const selectedTabId = `model-select-tab-${modelSelectScope}`;
+  document.querySelectorAll('#model-select-tabs [data-model-scope]').forEach((tab) => {
+    const isSelected = tab.dataset.modelScope === modelSelectScope;
+    tab.classList.toggle('active', isSelected);
+    tab.setAttribute('aria-selected', String(isSelected));
+    tab.tabIndex = isSelected ? 0 : -1;
+  });
+
+  const optionsList = document.getElementById('select-options-list');
+  if (optionsList) optionsList.setAttribute('aria-labelledby', selectedTabId);
+}
 
 function updateModelFilterUI(filter) {
   // Desktop pills
@@ -1709,8 +1824,8 @@ function updateModelFilterUI(filter) {
 function applyModelFilter(filter) {
   updateModelFilterUI(filter);
 
-  if (filter === 'gemini') {
-    const sec = document.getElementById('models-section-gemini');
+  if (filter !== 'all') {
+    const sec = document.getElementById(`models-section-${filter}`);
     const viewport = document.querySelector('.panel-viewport');
     if (sec && viewport) {
       isScrollSpyLocked = true;
@@ -1961,7 +2076,7 @@ function renderGroupedModelCard(group, query = '') {
         </button>
         <div class="claude-custom-select-menu model-variant-select-menu" role="listbox">
           ${variants.map(v => `
-            <button type="button" class="claude-select-option ${v.model.id === activeModel.id ? 'selected' : ''}" onclick="selectModelCardVariant('${cardId}', '${escapeHtml(v.model.id)}', '${escapeHtml(v.label)}', event)">
+            <button type="button" class="claude-select-option ${v.model.id === activeModel.id ? 'selected' : ''}" onclick="selectModelCardVariant(${escapeHtml(JSON.stringify(cardId))}, ${escapeHtml(JSON.stringify(v.model.id))}, ${escapeHtml(JSON.stringify(v.label))}, event)">
               <span>${escapeHtml(v.label)}</span>
             </button>
           `).join('')}
@@ -1983,7 +2098,7 @@ function renderGroupedModelCard(group, query = '') {
       <p class="model-desc" id="model-desc-${cardId}">${escapeHtml(activeModel.description || '')}</p>
 
       <div class="model-card-footer">
-        <button class="btn btn-secondary btn-sm btn-test-model" id="btn-test-${cardId}" onclick="selectAndTestModel('${escapeHtml(activeModel.id)}')">
+        <button class="btn btn-secondary btn-sm btn-test-model" id="btn-test-${cardId}" onclick="selectAndTestModel(${escapeHtml(JSON.stringify(activeModel.id))})">
           <span>Test in Playground</span>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
             <path d="M5 12h14M12 5l7 7-7 7"/>
@@ -2050,7 +2165,7 @@ window.selectModelCardVariant = function(cardId, modelId, variantLabel, event) {
 
   const btnTest = document.getElementById(`btn-test-${cardId}`);
   if (btnTest) {
-    btnTest.setAttribute('onclick', `selectAndTestModel('${escapeHtml(modelId)}')`);
+    btnTest.setAttribute('onclick', `selectAndTestModel(${JSON.stringify(modelId)})`);
   }
 };
 
@@ -2083,8 +2198,7 @@ function renderModels() {
     return true;
   });
 
-  const providerOrder = ['gemini'];
-  const groupedByProvider = { gemini: [] };
+  const groupedByProvider = {};
 
   filtered.forEach(m => {
     const p = (m.provider || 'gemini').toLowerCase();
@@ -2093,6 +2207,7 @@ function renderModels() {
   });
 
   let html = '';
+  const providerOrder = Object.keys(groupedByProvider);
   providerOrder.forEach(provider => {
     const list = groupedByProvider[provider] || [];
     if (list.length === 0) return;
@@ -2100,14 +2215,14 @@ function renderModels() {
     const cards = groupModelsList(list);
     if (cards.length === 0) return;
 
-    const meta = PROVIDER_METAS[provider] || { name: 'Gemini', icon: '/static/icons/gemini.svg' };
+    const meta = PROVIDER_METAS[provider] || { name: list[0]?.provider_name || provider, icon: '/static/logo.svg' };
 
     html += `
       <section class="provider-models-section" id="models-section-${provider}" data-provider="${provider}">
         <div class="provider-section-header">
           <div class="provider-section-title">
-            <img src="${meta.icon}" class="provider-section-icon" alt="${meta.name}" onerror="this.style.display='none'" />
-            <h3 class="provider-section-name">${escapeHtml(meta.name)}</h3>
+            <img src="${meta.icon}" class="provider-section-icon" alt="${escapeHtml(meta.name)}" onerror="this.style.display='none'" />
+            <h3 class="provider-section-name">${escapeHtml(list[0]?.provider_name || meta.name)}</h3>
           </div>
           <span class="provider-section-count">${cards.length} ${cards.length === 1 ? 'Model' : 'Models'}</span>
         </div>
@@ -2191,7 +2306,7 @@ function initCookieTabs() {
 const TOKEN_GUIDES = {
   gemini: {
     title: 'How to Connect Gemini Google Cookies',
-    script: "(() => { const c = document.cookie; const p1 = (c.match(/(?:^|;\\s*)__Secure-1PSID=([^;]+)/) || [])[1]; const pt = (c.match(/(?:^|;\\s*)__Secure-1PSIDTS=([^;]+)/) || [])[1]; const sa = (c.match(/(?:^|;\\s*)(?:SAPISID|__Secure-1PAPISID)=([^;]+)/) || [])[1]; if (p1 && pt) { const r = '__Secure-1PSID=' + p1 + '; __Secure-1PSIDTS=' + pt + (sa ? '; SAPISID=' + sa : ''); if (typeof copy === 'function') copy(r); else if (navigator.clipboard) navigator.clipboard.writeText(r); console.log('%c[Project Gaia] Gemini cookies copied!', 'color:#10b981;font-weight:bold;font-size:13px;'); alert('✓ Gemini cookies copied! Paste into Project Gaia.'); } else { console.clear(); console.log('%c[Project Gaia] ⚡ EASIEST WAY:', 'color:#10b981;font-weight:bold;font-size:14px;', 'Use \"Auto-Fetch Local Session\" button in Project Gaia Control Center — 0 manual steps!'); console.log('%c[Project Gaia] 📋 FAST MANUAL WAY:', 'color:#f59e0b;font-weight:bold;font-size:13px;', 'Go to Network tab -> Right-click any \"StreamGenerate\" or \"batchexecute\" request -> Copy -> Copy as cURL (or Copy request headers) -> Paste into Project Gaia.'); alert('⚡ Pro-Tip: Use the \"Auto-Fetch Live Gemini Session\" button in Project Gaia Control Center to import your cookies with 1 click without manual copying!\\n\\nOr in DevTools: Switch to Network tab -> right click any request -> Copy as cURL -> paste into Project Gaia.'); } })()",
+    script: "(() => { const c = document.cookie; const p1 = (c.match(/(?:^|;\\s*)__Secure-1PSID=([^;]+)/) || [])[1]; const pt = (c.match(/(?:^|;\\s*)__Secure-1PSIDTS=([^;]+)/) || [])[1]; const sa = (c.match(/(?:^|;\\s*)(?:SAPISID|__Secure-1PAPISID)=([^;]+)/) || [])[1]; if (p1 && pt) { const r = '__Secure-1PSID=' + p1 + '; __Secure-1PSIDTS=' + pt + (sa ? '; SAPISID=' + sa : ''); if (typeof copy === 'function') copy(r); else if (navigator.clipboard) navigator.clipboard.writeText(r); console.log('%c[Project Gaia] Gemini cookies copied!', 'color:#62c8a6;font-weight:bold;font-size:13px;'); alert('✓ Gemini cookies copied! Paste into Project Gaia.'); } else { console.clear(); console.log('%c[Project Gaia] ⚡ EASIEST WAY:', 'color:#62c8a6;font-weight:bold;font-size:14px;', 'Use \"Auto-Fetch Local Session\" button in Project Gaia Control Center — 0 manual steps!'); console.log('%c[Project Gaia] 📋 FAST MANUAL WAY:', 'color:#f59e0b;font-weight:bold;font-size:13px;', 'Go to Network tab -> Right-click any \"StreamGenerate\" or \"batchexecute\" request -> Copy -> Copy as cURL (or Copy request headers) -> Paste into Project Gaia.'); alert('⚡ Pro-Tip: Use the \"Auto-Fetch Live Gemini Session\" button in Project Gaia Control Center to import your cookies with 1 click without manual copying!\\n\\nOr in DevTools: Switch to Network tab -> right click any request -> Copy as cURL -> paste into Project Gaia.'); } })()",
     steps: [
       {
         num: '⚡',
@@ -2218,7 +2333,7 @@ const TOKEN_GUIDES = {
   },
   claude: {
     title: 'How to Extract Claude SessionKey',
-    script: "(() => { let k = ''; const m = document.cookie.match(/(?:^|;\\s*)sessionKey=([^;]+)/); if (m) k = m[1]; if (!k) { for (let i = 0; i < localStorage.length; i++) { const v = localStorage.getItem(localStorage.key(i)); if (v && v.includes('sk-ant-sid02')) { const sm = v.match(/sk-ant-sid02-[a-zA-Z0-9_-]+/); if (sm) { k = sm[0]; break; } } } } const r = k || document.cookie; if (r) { if (typeof copy === 'function') copy(r); else if (navigator.clipboard) navigator.clipboard.writeText(r); console.log('%c[Project Gaia] Claude credential copied!', 'color:#10b981;font-weight:bold;font-size:13px;'); alert(k ? '✓ Claude sessionKey copied to clipboard! Paste into Project Gaia.' : '✓ Available cookies copied to clipboard! (If sessionKey is HttpOnly, copy sessionKey from Application > Cookies)'); } else { alert('No credentials found. Ensure you are logged into claude.ai'); } })()",
+    script: "(() => { let k = ''; const m = document.cookie.match(/(?:^|;\\s*)sessionKey=([^;]+)/); if (m) k = m[1]; if (!k) { for (let i = 0; i < localStorage.length; i++) { const v = localStorage.getItem(localStorage.key(i)); if (v && v.includes('sk-ant-sid02')) { const sm = v.match(/sk-ant-sid02-[a-zA-Z0-9_-]+/); if (sm) { k = sm[0]; break; } } } } const r = k || document.cookie; if (r) { if (typeof copy === 'function') copy(r); else if (navigator.clipboard) navigator.clipboard.writeText(r); console.log('%c[Project Gaia] Claude credential copied!', 'color:#62c8a6;font-weight:bold;font-size:13px;'); alert(k ? '✓ Claude sessionKey copied to clipboard! Paste into Project Gaia.' : '✓ Available cookies copied to clipboard! (If sessionKey is HttpOnly, copy sessionKey from Application > Cookies)'); } else { alert('No credentials found. Ensure you are logged into claude.ai'); } })()",
     steps: [
       {
         num: '1',
@@ -2240,7 +2355,7 @@ const TOKEN_GUIDES = {
   },
   kimi: {
     title: 'How to Extract Kimi JWT Refresh Tokens',
-    script: "(() => { let t = localStorage.getItem('refresh_token') || localStorage.getItem('access_token'); if (!t) { for (let i = 0; i < localStorage.length; i++) { const v = localStorage.getItem(localStorage.key(i)); if (v && v.includes('ey') && v.length > 50) { try { const j = JSON.parse(v); t = j.refresh_token || j.access_token || j.token || v; } catch(_) { t = v; } break; } } } const tok = (t || '').replace(/^[\"']|[\"']$/g, '').trim(); if (tok) { if (typeof copy === 'function') copy(tok); else if (navigator.clipboard) navigator.clipboard.writeText(tok); console.log('%c[Project Gaia] Kimi refresh_token copied to clipboard!', 'color:#10b981;font-weight:bold;font-size:13px;'); alert('✓ Kimi token copied to clipboard! Paste it into Project Gaia.'); } else { alert('Kimi token not found. Please log in on kimi.ai first.'); } })()",
+    script: "(() => { let t = localStorage.getItem('refresh_token') || localStorage.getItem('access_token'); if (!t) { for (let i = 0; i < localStorage.length; i++) { const v = localStorage.getItem(localStorage.key(i)); if (v && v.includes('ey') && v.length > 50) { try { const j = JSON.parse(v); t = j.refresh_token || j.access_token || j.token || v; } catch(_) { t = v; } break; } } } const tok = (t || '').replace(/^[\"']|[\"']$/g, '').trim(); if (tok) { if (typeof copy === 'function') copy(tok); else if (navigator.clipboard) navigator.clipboard.writeText(tok); console.log('%c[Project Gaia] Kimi refresh_token copied to clipboard!', 'color:#62c8a6;font-weight:bold;font-size:13px;'); alert('✓ Kimi token copied to clipboard! Paste it into Project Gaia.'); } else { alert('Kimi token not found. Please log in on kimi.ai first.'); } })()",
     steps: [
       {
         num: '1',
@@ -2262,7 +2377,7 @@ const TOKEN_GUIDES = {
   },
   glm: {
     title: 'How to Extract Z.ai (GLM Global) Token',
-    script: "(() => { let t = localStorage.getItem('token') || localStorage.getItem('chatglm_refresh_token') || localStorage.getItem('refresh_token'); if (!t) { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); const v = localStorage.getItem(k); if (v && (v.includes('eyJ') || v.includes('Bearer'))) { try { const j = JSON.parse(v); t = j.token || j.access_token || j.chatglm_refresh_token || j.refresh_token || v; } catch(_) { t = v; } if (t) break; } } } const tok = (t || '').replace(/^[\"']|[\"']$/g, '').replace(/^Bearer\\s+/i, '').trim(); if (tok) { if (typeof copy === 'function') copy(tok); else if (navigator.clipboard) navigator.clipboard.writeText(tok); console.log('%c[Project Gaia] Z.ai token copied to clipboard!', 'color:#10b981;font-weight:bold;font-size:13px;'); alert('✓ Z.ai token copied to clipboard! Paste it into Project Gaia.'); } else { alert('Z.ai token not found. Please log in on chat.z.ai first (1-click Google or Email).'); } })()",
+    script: "(() => { let t = localStorage.getItem('token') || localStorage.getItem('chatglm_refresh_token') || localStorage.getItem('refresh_token'); if (!t) { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); const v = localStorage.getItem(k); if (v && (v.includes('eyJ') || v.includes('Bearer'))) { try { const j = JSON.parse(v); t = j.token || j.access_token || j.chatglm_refresh_token || j.refresh_token || v; } catch(_) { t = v; } if (t) break; } } } const tok = (t || '').replace(/^[\"']|[\"']$/g, '').replace(/^Bearer\\s+/i, '').trim(); if (tok) { if (typeof copy === 'function') copy(tok); else if (navigator.clipboard) navigator.clipboard.writeText(tok); console.log('%c[Project Gaia] Z.ai token copied to clipboard!', 'color:#62c8a6;font-weight:bold;font-size:13px;'); alert('✓ Z.ai token copied to clipboard! Paste it into Project Gaia.'); } else { alert('Z.ai token not found. Please log in on chat.z.ai first (1-click Google or Email).'); } })()",
     steps: [
       {
         num: '1',
@@ -2284,7 +2399,7 @@ const TOKEN_GUIDES = {
   },
   deepseek: {
     title: 'How to Extract DeepSeek userToken',
-    script: "(() => { let t = localStorage.getItem('userToken') || localStorage.getItem('token'); if (!t) { for (let i = 0; i < localStorage.length; i++) { const v = localStorage.getItem(localStorage.key(i)); if (v && v.includes('ey') && v.length > 50) { try { const j = JSON.parse(v); t = j.userToken || j.token || j.value || v; } catch(_) { t = v; } break; } } } const tok = (t || '').replace(/^[\"']|[\"']$/g, '').trim(); if (tok) { if (typeof copy === 'function') copy(tok); else if (navigator.clipboard) navigator.clipboard.writeText(tok); console.log('%c[Project Gaia] DeepSeek userToken copied to clipboard!', 'color:#10b981;font-weight:bold;font-size:13px;'); alert('✓ DeepSeek userToken copied to clipboard! Paste into Project Gaia.'); } else { alert('DeepSeek token not found. Please log in on chat.deepseek.com first.'); } })()",
+    script: "(() => { let t = localStorage.getItem('userToken') || localStorage.getItem('token'); if (!t) { for (let i = 0; i < localStorage.length; i++) { const v = localStorage.getItem(localStorage.key(i)); if (v && v.includes('ey') && v.length > 50) { try { const j = JSON.parse(v); t = j.userToken || j.token || j.value || v; } catch(_) { t = v; } break; } } } const tok = (t || '').replace(/^[\"']|[\"']$/g, '').trim(); if (tok) { if (typeof copy === 'function') copy(tok); else if (navigator.clipboard) navigator.clipboard.writeText(tok); console.log('%c[Project Gaia] DeepSeek userToken copied to clipboard!', 'color:#62c8a6;font-weight:bold;font-size:13px;'); alert('✓ DeepSeek userToken copied to clipboard! Paste into Project Gaia.'); } else { alert('DeepSeek token not found. Please log in on chat.deepseek.com first.'); } })()",
     steps: [
       {
         num: '1',
@@ -2306,7 +2421,7 @@ const TOKEN_GUIDES = {
   },
   qwen: {
     title: 'How to Extract Qwen Bearer Token',
-    script: "(() => { let t = localStorage.getItem('token') || localStorage.getItem('access_token'); if (!t) { for (let i = 0; i < localStorage.length; i++) { const v = localStorage.getItem(localStorage.key(i)); if (v && v.includes('eyJ')) { try { const j = JSON.parse(v); t = j.token || j.access_token || j.value || v; } catch(_) { t = v; } break; } } } const tok = (t || '').replace(/^[\"']|[\"']$/g, '').trim(); if (tok) { if (typeof copy === 'function') copy(tok); else if (navigator.clipboard) navigator.clipboard.writeText(tok); console.log('%c[Project Gaia] Qwen token copied to clipboard!', 'color:#10b981;font-weight:bold;font-size:13px;'); alert('✓ Qwen token copied to clipboard! Paste into Project Gaia.'); } else { alert('Qwen token not found. Please log in on chat.qwen.ai first.'); } })()",
+    script: "(() => { let t = localStorage.getItem('token') || localStorage.getItem('access_token'); if (!t) { for (let i = 0; i < localStorage.length; i++) { const v = localStorage.getItem(localStorage.key(i)); if (v && v.includes('eyJ')) { try { const j = JSON.parse(v); t = j.token || j.access_token || j.value || v; } catch(_) { t = v; } break; } } } const tok = (t || '').replace(/^[\"']|[\"']$/g, '').trim(); if (tok) { if (typeof copy === 'function') copy(tok); else if (navigator.clipboard) navigator.clipboard.writeText(tok); console.log('%c[Project Gaia] Qwen token copied to clipboard!', 'color:#62c8a6;font-weight:bold;font-size:13px;'); alert('✓ Qwen token copied to clipboard! Paste into Project Gaia.'); } else { alert('Qwen token not found. Please log in on chat.qwen.ai first.'); } })()",
     steps: [
       {
         num: '1',
@@ -2333,7 +2448,7 @@ const TOKEN_GUIDES = {
         num: '1',
         text: '<strong>1-Click Google OAuth Sign-In (Recommended for 1 or Multiple Accounts):</strong><br>' +
               '<div style="margin-top:9px; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">' +
-              '  <button type="button" class="btn btn-primary btn-sm" id="btn-oauth-login-antigravity" style="padding: 7px 15px; font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 7px; background: linear-gradient(135deg, #ea4335 0%, #d97757 100%); border: none; border-radius: 8px; box-shadow: 0 2px 8px rgba(234,67,53,0.25); cursor: pointer; color: #fff;">' +
+              '  <button type="button" class="btn btn-primary btn-sm" id="btn-oauth-login-antigravity" style="padding: 7px 15px; font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 7px; background: linear-gradient(135deg, #62c8a6 0%, #5688c9 100%); border: none; border-radius: 8px; box-shadow: 0 2px 8px rgba(98,200,166,0.25); cursor: pointer; color: #000;">' +
               '    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/></svg>' +
               '    <span>Connect Google Account</span>' +
               '  </button>' +
@@ -2376,7 +2491,7 @@ const TOKEN_GUIDES = {
   },
   mimo: {
     title: 'How to Connect Xiaomi MiMo AI Studio',
-    script: "(() => { const c = document.cookie; if (c) { if (typeof copy === 'function') copy(c); else if (navigator.clipboard) navigator.clipboard.writeText(c); console.log('%c[Project Gaia] Xiaomi cookies copied!', 'color:#10b981;font-weight:bold;font-size:13px;'); alert('✓ Xiaomi cookies copied to clipboard! Paste into Project Gaia.'); } else { alert('No cookies found. Please log in on aistudio.xiaomimimo.com first.'); } })()",
+    script: "(() => { const c = document.cookie; if (c) { if (typeof copy === 'function') copy(c); else if (navigator.clipboard) navigator.clipboard.writeText(c); console.log('%c[Project Gaia] Xiaomi cookies copied!', 'color:#62c8a6;font-weight:bold;font-size:13px;'); alert('✓ Xiaomi cookies copied to clipboard! Paste into Project Gaia.'); } else { alert('No cookies found. Please log in on aistudio.xiaomimimo.com first.'); } })()",
     steps: [
       {
         num: '⚡',
@@ -2998,6 +3113,7 @@ function initCustomSelect() {
   const popover = document.getElementById('model-select-popover');
   const searchInput = document.getElementById('model-filter-input');
   const topChip = document.getElementById('claude-top-model-chip');
+  const scopeTabs = document.querySelectorAll('#model-select-tabs [data-model-scope]');
 
   const label = document.getElementById('model-select-label');
   if (label) {
@@ -3026,6 +3142,25 @@ function initCustomSelect() {
 
   if (trigger) trigger.addEventListener('click', toggleModelPopover);
   if (topChip) topChip.addEventListener('click', toggleModelPopover);
+  scopeTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      setModelSelectScope(tab.dataset.modelScope);
+      renderCustomSelectOptions(searchInput ? searchInput.value.toLowerCase().trim() : '');
+    });
+    tab.addEventListener('keydown', (event) => {
+      const currentIndex = Array.from(scopeTabs).indexOf(tab);
+      let nextIndex;
+      if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % scopeTabs.length;
+      else if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + scopeTabs.length) % scopeTabs.length;
+      else if (event.key === 'Home') nextIndex = 0;
+      else if (event.key === 'End') nextIndex = scopeTabs.length - 1;
+      else return;
+
+      event.preventDefault();
+      scopeTabs[nextIndex].focus();
+      scopeTabs[nextIndex].click();
+    });
+  });
 
   document.addEventListener('click', (e) => {
     if (!popover.contains(e.target) && (!trigger || !trigger.contains(e.target)) && (!topChip || !topChip.contains(e.target))) {
@@ -3045,10 +3180,13 @@ function initCustomSelect() {
 function renderCustomSelectOptions(query = '') {
   const list = document.getElementById('select-options-list');
   if (!list) return;
+  syncModelSelectScopeTabs();
 
   const modality = state.playgroundModality || 'all';
 
   const filtered = state.models.filter(m => {
+    if (isCustomProviderModel(m) !== (modelSelectScope === 'custom')) return false;
+
     // Exclude voice, TTS, speech, and transcribe models from the normal model dropdown
     const isVoiceOrAudio = (m.capabilities && (m.capabilities.includes('tts') || m.capabilities.includes('speech') || m.capabilities.includes('audio') || m.capabilities.includes('transcribe') || m.capabilities.includes('voice'))) ||
       /(?:-tts\b|-live\b|-transcribe\b)/i.test(m.id) ||
@@ -3069,21 +3207,28 @@ function renderCustomSelectOptions(query = '') {
     }
 
     if (!query) return true;
-    return m.name.toLowerCase().includes(query) || m.id.toLowerCase().includes(query) || m.provider.toLowerCase().includes(query);
+    return m.name.toLowerCase().includes(query) || m.id.toLowerCase().includes(query) ||
+      m.provider.toLowerCase().includes(query) || (m.provider_name || '').toLowerCase().includes(query);
   });
 
-  list.innerHTML = filtered.map(m => {
+  list.innerHTML = filtered.length ? filtered.map(m => {
     const isSelected = m.id === state.selectedModel;
     return `
       <div class="select-option ${isSelected ? 'selected' : ''}" data-id="${escapeHtml(m.id)}">
         <div>
           <span style="font-weight: 600;">${escapeHtml(m.name)}</span>
-          <span style="font-size: 11px; color: var(--text-muted); margin-left: 6px;">(${escapeHtml(m.provider)})</span>
+          <span style="font-size: 11px; color: var(--text-muted); margin-left: 6px;">(${escapeHtml(m.provider_name || m.provider)})</span>
         </div>
         ${m.locked ? '<span class="lock-badge locked" style="font-size: 9px;">LOCKED</span>' : ''}
       </div>
     `;
-  }).join('');
+  }).join('') : `
+    <div class="select-options-empty" role="status">
+      ${query
+        ? `No ${modelSelectScope === 'custom' ? 'custom provider' : 'default'} models match your search.`
+        : `No ${modelSelectScope === 'custom' ? 'custom provider' : 'default'} models available.`}
+    </div>
+  `;
 
   list.querySelectorAll('.select-option').forEach(opt => {
     opt.addEventListener('click', () => {
@@ -3182,7 +3327,8 @@ function renderParamModelSelectOptions(query = '') {
     if (!q) return true;
     const nameMatch = m.name && m.name.toLowerCase().includes(q);
     const idMatch = m.id && m.id.toLowerCase().includes(q);
-    const provMatch = m.provider && m.provider.toLowerCase().includes(q);
+    const provMatch = (m.provider && m.provider.toLowerCase().includes(q)) ||
+      (m.provider_name && m.provider_name.toLowerCase().includes(q));
     return nameMatch || idMatch || provMatch;
   });
 
@@ -3197,7 +3343,7 @@ function renderParamModelSelectOptions(query = '') {
       <button type="button" class="claude-select-option ${isSelected ? 'active' : ''}" data-value="${escapeHtml(m.id)}" title="${escapeHtml(m.name || m.id)}">
         <div style="display: flex; flex-direction: column; align-items: flex-start; text-align: left; min-width: 0; flex: 1; padding-right: 6px;">
           <span style="font-weight: 550; font-size: 12.5px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 230px;">${escapeHtml(m.name || m.id)}</span>
-          <span style="font-size: 10px; color: var(--text-muted); opacity: 0.85; font-family: var(--font-mono);">${escapeHtml(m.provider || 'ai')} &bull; ${escapeHtml(m.id)}</span>
+          <span style="font-size: 10px; color: var(--text-muted); opacity: 0.85; font-family: var(--font-mono);">${escapeHtml(m.provider_name || m.provider || 'ai')} &bull; ${escapeHtml(m.id)}</span>
         </div>
         <svg class="option-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
       </button>
@@ -3398,8 +3544,8 @@ function detectImageAspectRatio(promptText) {
  * High-Definition Real-Time Fluid Simulation (WebGL GPU Navier-Stokes & Curl Advection)
  * Renders at full Retina/display native resolution (zero pixelation/blockiness).
  * Autonomously billows and swirls without user controls.
- * - Light theme: Pure white #ffffff background with #d97757 terracotta and white fluid flowing and merging.
- * - Dark theme: Dark obsidian #0d0c0b background with glowing terracotta streams.
+ * - Light theme: Pure white #ffffff background with the Gaia mint and blue fluid palette.
+ * - Dark theme: Pitch-black #000000 background with glowing mint and blue streams.
  */
 function startCanvasFluidSimulation(canvas, progressPill) {
   let isRunning = true;
@@ -3462,24 +3608,24 @@ function startCanvasFluidSimulation(canvas, progressPill) {
 
       vec3 color;
       if (u_is_dark > 0.5) {
-        // DARK THEME: UI background color #000000 with glowing #d97757 terracotta streams
+        // DARK THEME: pitch-black UI background with glowing Gaia mint and blue streams
         vec3 bgDark = vec3(0.0, 0.0, 0.0);
-        vec3 terra = vec3(0.851, 0.467, 0.341); // #d97757
-        vec3 peach = vec3(0.988, 0.68, 0.56);
-        vec3 stream = mix(terra, peach, detail * 0.5);
+        vec3 mint = vec3(0.384, 0.784, 0.651); // #62c8a6
+        vec3 blue = vec3(0.337, 0.533, 0.788); // #5688c9
+        vec3 stream = mix(mint, blue, detail * 0.5);
         color = mix(bgDark, stream, fluid);
       } else {
         // LIGHT THEME: Pure white #ffffff and whitish fluid (zero dark/black!)
         vec3 pureWhite = vec3(1.0, 1.0, 1.0);
         vec3 softWhite = vec3(0.985, 0.980, 0.975);
-        vec3 terracotta = vec3(0.851, 0.467, 0.341); // #d97757
-        vec3 deepTerra = vec3(0.78, 0.38, 0.26);
+        vec3 mint = vec3(0.384, 0.784, 0.651); // #62c8a6
+        vec3 blue = vec3(0.337, 0.533, 0.788); // #5688c9
 
-        vec3 terraStream = mix(terracotta, deepTerra, detail * 0.38);
+        vec3 logoStream = mix(mint, blue, detail * 0.38);
 
-        // Terracotta and white fluids folding, swirling, and merging together
+        // Logo-colored and white fluids folding, swirling, and merging together
         float whiteMerge = smoothstep(0.35, 0.74, cos(p.y * 3.2 + p.x * 2.4 - t * 0.75) * 0.5 + 0.5);
-        vec3 mergedFluid = mix(terraStream, softWhite, whiteMerge * 0.85);
+        vec3 mergedFluid = mix(logoStream, softWhite, whiteMerge * 0.85);
 
         // Fluid stream over pure white background
         color = mix(pureWhite, mergedFluid, fluid);
@@ -3618,12 +3764,12 @@ function startCanvasFluidSimulation(canvas, progressPill) {
     ctx.fillStyle = isDark ? '#000000' : '#ffffff';
     ctx.fillRect(0, 0, w, h);
 
-    // Render smooth layered fluid plumes in #d97757
+    // Render smooth layered fluid plumes in the Gaia mint palette
     const cx = w * 0.5 + Math.sin(t * 0.6) * (w * 0.15);
     const cy = h * 0.5 + Math.cos(t * 0.5) * (h * 0.15);
     const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, w * 0.45);
-    grad.addColorStop(0, '#d97757');
-    grad.addColorStop(0.6, isDark ? 'rgba(217, 119, 87, 0.65)' : 'rgba(217, 119, 87, 0.45)');
+    grad.addColorStop(0, '#62c8a6');
+    grad.addColorStop(0.6, isDark ? 'rgba(98, 200, 166, 0.65)' : 'rgba(98, 200, 166, 0.45)');
     grad.addColorStop(1, isDark ? 'rgba(13, 12, 11, 0)' : 'rgba(255, 255, 255, 0)');
 
     ctx.fillStyle = grad;
@@ -4231,7 +4377,7 @@ function parseAndRenderMediaContent(assistantMsgEl, bubbleEl, rawContent, reason
       await copyMediaToClipboard(img.src);
       copyBtn.setAttribute('data-tooltip', 'Copied!');
       copyBtn.innerHTML = `
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: #10b981;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: #62c8a6;">
           <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
       `;
@@ -4304,7 +4450,7 @@ function parseAndRenderMediaContent(assistantMsgEl, bubbleEl, rawContent, reason
         await navigator.clipboard.writeText(vid.src);
         copyBtn.setAttribute('data-tooltip', 'Copied!');
         copyBtn.innerHTML = `
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: #10b981;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: #62c8a6;">
             <polyline points="20 6 9 17 4 12"></polyline>
           </svg>
         `;
@@ -5815,6 +5961,7 @@ function initPlayground() {
       if (settingsDropdown.classList.contains('open')) {
         loadModelSettings(state.selectedModel || 'gemini-3.8-flash');
         renderParamModelSelectOptions();
+        loadCustomProviderForm();
       }
     });
     if (btnCloseSettings) {
@@ -5828,6 +5975,52 @@ function initPlayground() {
       }
     });
   }
+
+  const settingsTabs = [
+    { button: document.getElementById('tab-pg-parameters'), panel: document.getElementById('panel-pg-parameters') },
+    { button: document.getElementById('tab-pg-custom-provider'), panel: document.getElementById('panel-pg-custom-provider') },
+  ];
+  settingsTabs.forEach(({ button, panel }) => {
+    if (!button || !panel) return;
+    button.addEventListener('click', () => {
+      settingsTabs.forEach(({ button: tabButton, panel: tabPanel }) => {
+        if (!tabButton || !tabPanel) return;
+        const active = tabButton === button;
+        tabButton.classList.toggle('active', active);
+        tabButton.setAttribute('aria-selected', String(active));
+        tabPanel.hidden = !active;
+        tabPanel.classList.toggle('active', active);
+      });
+      if (button.id === 'tab-pg-custom-provider') loadCustomProviderForm();
+    });
+  });
+  document.getElementById('btn-save-custom-provider')?.addEventListener('click', saveCustomProvider);
+  document.getElementById('btn-discover-custom-models')?.addEventListener('click', discoverCustomProviderModels);
+  document.getElementById('btn-delete-custom-provider')?.addEventListener('click', async () => {
+    const status = document.getElementById('custom-provider-status');
+    try {
+      const response = await fetch('/api/custom-provider', { method: 'DELETE' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
+      document.getElementById('custom-provider-name').value = '';
+      document.getElementById('custom-provider-url').value = '';
+      document.getElementById('custom-provider-api-key').value = '';
+      document.getElementById('custom-provider-key-status').textContent = '(no key saved)';
+      document.getElementById('custom-provider-models').value = '';
+      if (status) {
+        status.textContent = 'Provider removed.';
+        status.dataset.status = 'success';
+      }
+      await fetchModels();
+      showToast('Custom provider removed', 'success');
+    } catch (error) {
+      if (status) {
+        status.textContent = `Could not remove provider: ${error.message}`;
+        status.dataset.status = 'error';
+      }
+      showToast(`Could not remove provider: ${error.message}`, 'error');
+    }
+  });
 
   // Model Parameter Overrides (Thinking Budget, Max Tokens, Temperature)
   const thinkingRange = document.getElementById('thinking-budget-range');
@@ -7819,7 +8012,7 @@ async function sendChatMessage() {
 function initCopyAction() {
   const btn = document.getElementById('btn-copy-url');
   const urlSpan = document.getElementById('gateway-url-text');
-  const stChip = document.getElementById('chip-sillytavern');
+  const chatChip = document.getElementById('chip-chat-completions');
 
   function getGatewayBaseUrl() {
     const host = window.location.host;
@@ -7834,7 +8027,7 @@ function initCopyAction() {
   // Initialize displayed URL if currently default localhost but user is on LAN/Tunnel
   if (urlSpan) {
     const base = getGatewayBaseUrl();
-    if (stChip && stChip.classList.contains('active')) {
+    if (chatChip && chatChip.classList.contains('active')) {
       urlSpan.textContent = base + '/chat/completions';
     } else {
       urlSpan.textContent = base;
@@ -7868,18 +8061,18 @@ function initCopyAction() {
     });
   }
 
-  if (stChip) {
-    stChip.addEventListener('click', () => {
+  if (chatChip) {
+    chatChip.addEventListener('click', () => {
       if (!urlSpan) return;
       const base = getGatewayBaseUrl();
       if (urlSpan.textContent.endsWith('/chat/completions')) {
         urlSpan.textContent = base;
-        stChip.classList.remove('active');
+        chatChip.classList.remove('active');
         showToast('Switched to Base URL: ' + base, 'info');
       } else {
         urlSpan.textContent = base + '/chat/completions';
-        stChip.classList.add('active');
-        showToast('Appended /chat/completions for SillyTavern', 'success');
+        chatChip.classList.add('active');
+        showToast('Appended /chat/completions endpoint', 'success');
       }
     });
   }
@@ -8240,7 +8433,7 @@ function syncGlobeTheme(isOnline) {
   var isDark = (document.documentElement.getAttribute('data-theme') || document.body.getAttribute('data-theme')) !== 'light';
   var ink;
   if (isOnline) {
-    ink = '219,125,37'; // #db7d25 (replacing terracotta orange)
+    ink = '98,200,166';
   } else {
     ink = isDark ? '226,228,233' : '45,45,45';
   }
@@ -8560,16 +8753,16 @@ var GUIDE_STEPS = [
           <stop offset="100%" stop-color="#0e0e11"/>
         </linearGradient>
         <linearGradient id="vog1" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stop-color="#db7d25"/>
+          <stop offset="0%" stop-color="#62c8a6"/>
           <stop offset="100%" stop-color="#f59e0b"/>
         </linearGradient>
       </defs>
       <rect width="160" height="160" fill="url(#vg1)"/>
-      <circle cx="80" cy="65" r="44" fill="#db7d25" opacity="0.08"/>
-      <circle cx="80" cy="65" r="30" fill="none" stroke="#db7d25" stroke-width="1.5" stroke-dasharray="3 3"/>
+      <circle cx="80" cy="65" r="44" fill="#62c8a6" opacity="0.08"/>
+      <circle cx="80" cy="65" r="30" fill="none" stroke="#62c8a6" stroke-width="1.5" stroke-dasharray="3 3"/>
       <path d="M80 46 A11 11 0 1 0 80 68 A11 11 0 1 0 80 46 Z M65 82 C65 72 72 68 80 68 C88 68 95 72 95 82 Z" fill="url(#vog1)"/>
       <rect x="18" y="116" width="124" height="24" rx="6" fill="#18181b" stroke="#27272a" stroke-width="1"/>
-      <text x="80" y="132" fill="#db7d25" font-family="monospace" font-size="8.5" font-weight="700" text-anchor="middle" letter-spacing="0.8">DASHBOARD.NGROK.COM ↗</text>
+      <text x="80" y="132" fill="#62c8a6" font-family="monospace" font-size="8.5" font-weight="700" text-anchor="middle" letter-spacing="0.8">DASHBOARD.NGROK.COM ↗</text>
     </svg>`,
     image: null
   },
@@ -8588,11 +8781,11 @@ var GUIDE_STEPS = [
       <rect x="18" y="24" width="46" height="112" rx="6" fill="#141417" stroke="#27272a" stroke-width="1"/>
       <line x1="24" y1="36" x2="52" y2="36" stroke="#52525b" stroke-width="2" stroke-linecap="round"/>
       <line x1="24" y1="46" x2="44" y2="46" stroke="#3f3f46" stroke-width="2" stroke-linecap="round"/>
-      <rect x="22" y="56" width="38" height="16" rx="4" fill="rgba(219, 125, 37, 0.2)" stroke="#db7d25" stroke-width="1"/>
-      <line x1="26" y1="64" x2="52" y2="64" stroke="#db7d25" stroke-width="2" stroke-linecap="round"/>
+      <rect x="22" y="56" width="38" height="16" rx="4" fill="rgba(98, 200, 166, 0.2)" stroke="#62c8a6" stroke-width="1"/>
+      <line x1="26" y1="64" x2="52" y2="64" stroke="#62c8a6" stroke-width="2" stroke-linecap="round"/>
       <line x1="24" y1="82" x2="48" y2="82" stroke="#3f3f46" stroke-width="2" stroke-linecap="round"/>
-      <circle cx="110" cy="74" r="28" fill="#db7d25" opacity="0.12"/>
-      <path d="M104 62 A10 10 0 1 0 114 78 L122 86 L128 86 L128 80 L124 80 L124 76 L116 68 A10 10 0 0 0 104 62 Z M102 68 A3 3 0 1 1 108 68 A3 3 0 1 1 102 68 Z" fill="#db7d25"/>
+      <circle cx="110" cy="74" r="28" fill="#62c8a6" opacity="0.12"/>
+      <path d="M104 62 A10 10 0 1 0 114 78 L122 86 L128 86 L128 80 L124 80 L124 76 L116 68 A10 10 0 0 0 104 62 Z M102 68 A3 3 0 1 1 108 68 A3 3 0 1 1 102 68 Z" fill="#62c8a6"/>
     </svg>`,
     image: null
   },
@@ -8610,10 +8803,10 @@ var GUIDE_STEPS = [
       <rect width="160" height="160" fill="url(#vg3)"/>
       <rect x="18" y="52" width="124" height="42" rx="8" fill="#131514" stroke="#27272a" stroke-width="1.2"/>
       <text x="26" y="76" fill="#a1a1aa" font-family="monospace" font-size="11" letter-spacing="2">2tX•••••••••</text>
-      <rect x="108" y="58" width="28" height="30" rx="6" fill="rgba(219, 125, 37, 0.22)" stroke="#db7d25" stroke-width="1"/>
-      <path d="M117 73 L121 77 L128 68" fill="none" stroke="#db7d25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="80" cy="122" r="12" fill="#10b981" opacity="0.15"/>
-      <text x="80" y="126" fill="#10b981" font-family="monospace" font-size="9" font-weight="700" text-anchor="middle">TOKEN READY</text>
+      <rect x="108" y="58" width="28" height="30" rx="6" fill="rgba(98, 200, 166, 0.22)" stroke="#62c8a6" stroke-width="1"/>
+      <path d="M117 73 L121 77 L128 68" fill="none" stroke="#62c8a6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="80" cy="122" r="12" fill="#62c8a6" opacity="0.15"/>
+      <text x="80" y="126" fill="#62c8a6" font-family="monospace" font-size="9" font-weight="700" text-anchor="middle">TOKEN READY</text>
     </svg>`,
     image: null
   },
@@ -8629,12 +8822,12 @@ var GUIDE_STEPS = [
         </linearGradient>
       </defs>
       <rect width="160" height="160" fill="url(#vg4)"/>
-      <circle cx="80" cy="62" r="32" fill="#db7d25" opacity="0.12"/>
-      <path d="M60 62 L74 62 M86 62 L100 62" stroke="#db7d25" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 3"/>
-      <circle cx="56" cy="62" r="5" fill="#db7d25"/>
-      <circle cx="80" cy="62" r="7" fill="#10b981"/>
-      <circle cx="104" cy="62" r="5" fill="#db7d25"/>
-      <rect x="36" y="112" width="88" height="26" rx="6" fill="#db7d25"/>
+      <circle cx="80" cy="62" r="32" fill="#62c8a6" opacity="0.12"/>
+      <path d="M60 62 L74 62 M86 62 L100 62" stroke="#62c8a6" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 3"/>
+      <circle cx="56" cy="62" r="5" fill="#62c8a6"/>
+      <circle cx="80" cy="62" r="7" fill="#62c8a6"/>
+      <circle cx="104" cy="62" r="5" fill="#62c8a6"/>
+      <rect x="36" y="112" width="88" height="26" rx="6" fill="#62c8a6"/>
       <text x="80" y="128" fill="#ffffff" font-family="sans-serif" font-size="10" font-weight="700" text-anchor="middle" letter-spacing="0.5">SAVE TOKEN</text>
     </svg>`,
     image: null

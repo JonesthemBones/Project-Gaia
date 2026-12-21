@@ -2,7 +2,7 @@
 """
 Project Gaia Universal Access Control & Open CORS Middleware
 ======================================================
-Open CORS policy (accessible from all websites, Janitor AI, SillyTavern, OpenWebUI).
+Open CORS policy (accessible from all websites and OpenAI-compatible web clients).
 Any API key string works (zero authentication rejections).
 """
 

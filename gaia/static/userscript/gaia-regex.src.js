@@ -1,7 +1,7 @@
 // ===================================================================
-// Project Gaia: JanitorAI regex display
+// Project Gaia: browser chat regex display
 // ===================================================================
-// Applies a preset's display regex scripts to JanitorAI's replies. Built into one file by
+// Applies a preset's display regex scripts to compatible chat replies. Built into one file by
 // gaia/userscript.py, which puts `marked` and `DOMPurify` in scope above this code.
 //
 // How it works (see docs/superpowers/specs/2026-10-01-presets-phase1-design.md):
@@ -10,13 +10,13 @@
 //   2. The display scripts come from GET <gateway>/v1/presets/<name>/display-scripts.
 //   3. For each message the raw reply text is read from the page's React props (the page's own renderer
 //      has already turned `<log>` into plain text, so the DOM no longer has the tags).
-//   4. The scripts run on the raw text exactly like SillyTavern's regex engine. If nothing changed, the
+//   4. The scripts run on the raw text using the preset regex engine. If nothing changed, the
 //      message is left alone. If something changed, the result is rendered as markdown, sanitized, and
 //      shown in a shadow-DOM box in place of the original (the original is only hidden).
 //
 // Safety: every replacement is untrusted HTML (a shared preset could carry anything). It is sanitized
 // with DOMPurify, scripts and event handlers are removed, CSS may not load anything from the network, and
-// the result lives in a shadow root so its <style> cannot restyle JanitorAI. The page's API key is never
+// the result lives in a shadow root so its <style> cannot restyle the host page. The page's API key is never
 // read: only the model name and the proxy address.
 const SG_VERSION = '1.0.0';
 const NAME_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
@@ -334,11 +334,11 @@ async function loadScripts(force) {
   toastOnce(state.notice);
 }
 
-// ------------------------------------------------------------------ the regex engine (SillyTavern rules)
+// ------------------------------------------------------------------ the preset regex engine
 
 const regexCache = new Map();
 
-// How SillyTavern reads `/pattern/flags` (or a bare pattern). Returns null when it is not a valid RegExp.
+// How preset regex entries read `/pattern/flags` (or a bare pattern). Returns null when it is not a valid RegExp.
 function regexFromString(input) {
   if (typeof input !== 'string' || !input) return null;
   if (regexCache.has(input)) return regexCache.get(input);
@@ -438,7 +438,7 @@ function runScripts(text, scripts, placement, depth, names) {
 
 // CSS may style but not fetch: no @import, no url() unless it is data: or a fragment. Escapes are
 // decoded first so `u\72l(` cannot hide a url().
-// A script's <style> was written for the whole SillyTavern page. Inside the box, :root and html mean the box
+// A script's <style> was written for the host chat page. Inside the box, :root and html mean the box
 // itself (so variables defined there reach everything) and body means the box's content.
 function scopeCss(css) {
   return String(css || '')
@@ -520,8 +520,7 @@ const BASE_CSS = `
 .sg-toggle:hover { opacity: 1 !important; }
 `;
 
-// SillyTavern's theme variables, which presets use for colours (var(--SmartThemeQuoteColor) and so on).
-// JanitorAI has none of them, so the box defines them from the page's own colours.
+// Theme variables used by presets are adapted to the host page's own colours.
 function parseColor(text) {
   const m = String(text || '').match(/rgba?\(([^)]+)\)/);
   if (!m) return null;

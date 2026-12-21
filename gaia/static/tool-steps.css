@@ -31,13 +31,13 @@
 }
 
 .claude-tool-pill[aria-pressed="true"] {
-  background: rgba(217, 119, 87, 0.14);
-  border-color: rgba(217, 119, 87, 0.5);
+  background: rgba(98, 200, 166, 0.14);
+  border-color: rgba(98, 200, 166, 0.5);
   color: var(--brand-primary);
 }
 
 .claude-tool-pill[aria-pressed="true"]:hover {
-  background: rgba(217, 119, 87, 0.2);
+  background: rgba(98, 200, 166, 0.2);
 }
 
 .claude-tool-pill:disabled {
@@ -68,8 +68,8 @@
 }
 
 .claude-tools-btn.has-active {
-  background: rgba(217, 119, 87, 0.14);
-  border-color: rgba(217, 119, 87, 0.5);
+  background: rgba(98, 200, 166, 0.14);
+  border-color: rgba(98, 200, 166, 0.5);
   color: var(--brand-primary);
 }
 
@@ -353,8 +353,8 @@
 }
 
 .work-fix:hover {
-  background: rgba(217, 119, 87, 0.14);
-  border-color: rgba(217, 119, 87, 0.5);
+  background: rgba(98, 200, 166, 0.14);
+  border-color: rgba(98, 200, 166, 0.5);
   color: var(--brand-primary);
 }
 

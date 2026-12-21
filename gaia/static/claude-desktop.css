@@ -81,8 +81,8 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #10b981;
-  box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+  background: #62c8a6;
+  box-shadow: 0 0 6px rgba(98, 200, 166, 0.6);
   animation: pulse-dot 1.8s infinite;
 }
 
@@ -297,8 +297,8 @@
 }
 
 .AppShell-module-scss-module__F71GCG__modeTabActive {
-  color: #d97757 !important;
-  background: rgba(217, 119, 87, 0.12) !important;
+  color: #62c8a6 !important;
+  background: rgba(98, 200, 166, 0.12) !important;
 }
 
 /* Navigation Top */
@@ -357,7 +357,7 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #d97757;
+  background: #62c8a6;
   color: #ffffff;
 }
 
@@ -369,8 +369,8 @@
   letter-spacing: 0.05em;
   padding: 1px 5px;
   border-radius: 3px;
-  background: rgba(217, 119, 87, 0.18);
-  color: #d97757;
+  background: rgba(98, 200, 166, 0.18);
+  color: #62c8a6;
 }
 
 /* Sessions List */
@@ -456,7 +456,7 @@
 }
 
 .AppShell-module-scss-module__F71GCG__rowIconDiff {
-  color: #d97757;
+  color: #62c8a6;
 }
 
 .AppShell-module-scss-module__F71GCG__rowIconDot {
@@ -467,8 +467,8 @@
 }
 
 .AppShell-module-scss-module__F71GCG__rowIconWorking {
-  background: #10b981;
-  box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+  background: #62c8a6;
+  box-shadow: 0 0 6px rgba(98, 200, 166, 0.6);
   animation: pulse-dot 1.8s infinite;
 }
 
@@ -744,7 +744,7 @@
 }
 
 .AppShell-module-scss-module__F71GCG__diffAdded {
-  color: #10b981;
+  color: #62c8a6;
   font-weight: 600;
   font-size: 11.5px;
   margin-left: 6px;
@@ -816,7 +816,7 @@
 }
 
 .CodeCard-module-scss-module__xiQRCG__lineAdd {
-  background: rgba(16, 185, 129, 0.12);
+  background: rgba(98, 200, 166, 0.12);
 }
 
 .CodeCard-module-scss-module__xiQRCG__lineNumber {
@@ -831,7 +831,7 @@
 
 .CodeCard-module-scss-module__xiQRCG__lineSign {
   width: 12px;
-  color: #10b981;
+  color: #62c8a6;
   font-weight: 700;
   user-select: none;
 }
@@ -887,7 +887,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #10b981;
+  color: #62c8a6;
   font-weight: 600;
   font-size: 11px;
 }
@@ -896,7 +896,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #10b981;
+  background: #62c8a6;
 }
 
 /* Composer Wrap */
@@ -933,7 +933,7 @@
 }
 
 .AppShell-module-scss-module__F71GCG__sendButton {
-  background: #d97757;
+  background: #62c8a6;
   border: none;
   width: 28px;
   height: 28px;
@@ -1019,7 +1019,7 @@
   height: 12px;
   border-radius: 50%;
   border: 2px solid #52525b;
-  border-top-color: #d97757;
+  border-top-color: #62c8a6;
   display: inline-block;
 }
 
@@ -1140,7 +1140,7 @@
   width: 20px;
   height: 20px;
   border-radius: 5px;
-  background: #d97757;
+  background: #62c8a6;
   margin-bottom: 16px;
 }
 
@@ -1306,7 +1306,7 @@
 }
 
 .PreviewPanel-module-scss-module__nUVQuG__switch[aria-checked="true"] {
-  background: #d97757 !important;
+  background: #62c8a6 !important;
 }
 
 .PreviewPanel-module-scss-module__nUVQuG__switch[aria-checked="true"] span {

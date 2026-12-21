@@ -396,7 +396,7 @@ async def _stream_local_antigravity(
         "model": model_enum,
     }
 
-    # 1. Immediately yield initial assistant delta so client (Janitor AI / browser)
+    # 1. Immediately yield initial assistant delta so browser/chat clients
     # achieves instant TTFB (< 50ms) and never triggers a 60s socket read timeout
     yield {
         "id": chunk_id,
@@ -452,7 +452,7 @@ async def _stream_local_antigravity(
                             "⚠️ **Gemini 4 Argon returned an empty response.**\n\n"
                             "This occurs when Google Cloud Code's automated safety guardrails trigger on explicit NSFW directives or system prompt jailbreak tags.\n\n"
                             "💡 **Suggestions**:\n"
-                            "• In Janitor AI, try softening explicit jailbreak or NSFW override directives in the character definition.\n"
+                            "• Try softening explicit jailbreak or NSFW override directives in the character definition.\n"
                             "• Or switch to **`gemini-4-argon-medium`** (Web Channel) which uses your paid Google AI Pro session directly via web rather than Cloud Code API filters."
                         )
                     },
@@ -1090,15 +1090,15 @@ async def stream_antigravity_chat(
                         err_title = f"⚠️ **Google Antigravity Upstream Timeout ({model})**"
                         err_body = (
                             f"The upstream Google CloudCode language server took longer than 10 minutes to complete this turn.\n\n"
-                            f"• **Context Size**: Deep roleplays with large character sheets and thinking models can occasionally stall upstream.\n"
-                            f"• **Remedy**: Click **Regenerate** in Janitor AI to retry, or switch to `gemini-4-argon-medium` (Web Channel) for fast web-pool inference."
+                            f"• **Context Size**: Deep roleplay chats with large character sheets and thinking models can occasionally stall upstream.\n"
+                            f"• **Remedy**: Click **Regenerate** in the chat client to retry, or switch to `gemini-4-argon-medium` (Web Channel) for fast web-pool inference."
                         )
                     else:
                         err_title = f"⚠️ **Google Antigravity Runtime Notice ({model})**"
                         err_body = (
                             f"The local Antigravity runtime encountered an error: {repr(e) or 'Client disconnected'}.\n\n"
                             f"• **Check Standalone Antigravity**: Ensure Standalone Antigravity is open and active.\n"
-                            f"• **Web Channel Alternative**: Switch to `gemini-4-argon-medium` in Janitor AI to use your Google AI Pro session directly via Web Channel."
+                            f"• **Web Channel Alternative**: Use `gemini-4-argon-medium` via Web Channel to connect your Google AI Pro session directly."
                         )
                     yield {
                         "id": f"chatcmpl-agy-{uuid.uuid4().hex[:12]}",

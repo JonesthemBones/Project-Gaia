@@ -43,7 +43,6 @@ gaia/bin/*
 Laya/
 laya/
 niste-sing/
-Janitor-Bio-Stuff*/
 Domcord-Cards/
 Tempest-Engine*/
 threejs-playground/
@@ -59,4 +58,4 @@ css_stack.txt
 skills-lock.json
 # Local docs and test suites (excluded from public release)
 docs/
-tests/
+gaia/tests

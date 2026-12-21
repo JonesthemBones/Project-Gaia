@@ -158,6 +158,7 @@ import tunnel
 import db
 import providers
 import security
+import updater
 try:
     from gaia import worker
 except ImportError:
@@ -228,6 +229,8 @@ except Exception:
 def resolve_model_provider(model_name: str) -> str:
     """Route models to their respective native providers in Project Gaia."""
     m = (model_name or "").lower().strip()
+    if m.startswith("custom:"):
+        return "custom"
     if m.startswith("glm") or m.startswith("cogview") or m.startswith("x-preview") or m.startswith("zai") or m.startswith("z.ai") or (len(m) == 24 and all(c in "0123456789abcdef" for c in m)):
         return "glm"
     if m.startswith("agy-") or m.startswith("antigravity") or m.startswith("claude"):
@@ -238,6 +241,37 @@ def resolve_model_provider(model_name: str) -> str:
             return "antigravity"
         return "gemini"
     return "gemini"
+
+
+def get_custom_provider_config() -> Dict[str, Any]:
+    raw = db.get_setting("custom_provider_config")
+    if not raw:
+        return {}
+    try:
+        config = json.loads(raw)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=500, detail="Saved custom provider configuration is invalid.") from exc
+    if not isinstance(config, dict):
+        raise HTTPException(status_code=500, detail="Saved custom provider configuration is invalid.")
+    return config
+
+
+def custom_model_entries(config: Dict[str, Any]) -> List[Dict[str, Any]]:
+    provider_id = config.get("id")
+    provider_name = config.get("name") or "Custom Provider"
+    models = config.get("models")
+    if not isinstance(provider_id, str) or not isinstance(models, list):
+        return []
+    return [{
+        "id": f"custom:{provider_id}:{model_id}",
+        "name": model_id,
+        "description": f"{model_id} from {provider_name}",
+        "capabilities": ["chat", "streaming"],
+        "context": "Provider-defined",
+        "locked": False,
+        "provider": "custom",
+        "provider_name": provider_name,
+    } for model_id in models if isinstance(model_id, str) and model_id]
 
 
 # -------------------------------------------------------------------
@@ -252,13 +286,13 @@ async def list_models():
     now = int(time.time())
     data = []
 
-    catalog = get_dynamic_models_catalog()
+    catalog = get_dynamic_models_catalog() + custom_model_entries(get_custom_provider_config())
     for m in catalog:
         data.append({
             "id": m["id"],
             "object": "model",
             "created": now,
-            "owned_by": m.get("connection") or m["provider"],
+            "owned_by": m.get("connection") or m.get("provider_name") or m["provider"],
             "permission": [],
             "root": m["id"],
             "parent": None,
@@ -705,7 +739,7 @@ async def smooth_chat_stream(
 
     Batches micro-chunks (1-character or sub-token deltas) into natural ~35ms / 28 FPS packets.
     Prevents high-frequency chunk storms (e.g. 100+ chunks/sec from Kimi / TensorRT-LLM)
-    from freezing web browser clients (like Janitor AI) that execute heavy React DOM
+    from freezing web browser clients that execute heavy React DOM
     re-renders, markdown parsing, and regex passes on every incoming packet.
     """
     queue: asyncio.Queue = asyncio.Queue(maxsize=120)
@@ -883,18 +917,35 @@ async def chat_completions(request: Request):
     incoming_messages = list(body.get("messages") or []) if isinstance(body.get("messages"), list) else []
 
     pipeline_info: Dict[str, Any] = {}
-    model_name = requested_model.split("@")[0].strip() if "@" in requested_model else requested_model
+    if isinstance(requested_model, str) and requested_model.lower().startswith("custom:"):
+        model_name = requested_model.strip()
+    else:
+        model_name = requested_model.split("@")[0].strip() if "@" in requested_model else requested_model
     preset = None
     preset_tools = False
 
     # Check persona mapping (e.g. GPT-6 Astra, Claude 5.1 Fable, Claude 5 Fable, and thinking variants)
-    persona_cfg = personas.get_persona_config(model_name) if personas else None
+    custom_config = None
+    custom_model = None
+    if model_name.lower().startswith("custom:"):
+        parts = model_name.split(":", 2)
+        if len(parts) != 3 or not parts[1] or not parts[2]:
+            raise HTTPException(status_code=400, detail="Invalid custom model identifier.")
+        custom_config = get_custom_provider_config()
+        if parts[1] != custom_config.get("id") or parts[2] not in custom_config.get("models", []):
+            raise HTTPException(status_code=404, detail="Custom model is not configured.")
+        custom_model = parts[2]
+        persona_cfg = None
+    else:
+        persona_cfg = personas.get_persona_config(model_name) if personas else None
     if persona_cfg:
         backend_model = persona_cfg.backend_model
         body["model"] = backend_model
         body["messages"] = personas.inject_persona_messages(body.get("messages", []), persona_cfg)
         if persona_cfg.thinking_budget and "thinking_budget" not in body:
             body["thinking_budget"] = persona_cfg.thinking_budget
+    elif custom_model is not None:
+        backend_model = custom_model
     else:
         backend_model = model_name
 
@@ -911,6 +962,8 @@ async def chat_completions(request: Request):
         provider_id = res
         meta_cfg = providers.PROVIDERS_CONFIG.get(provider_id, providers.PROVIDERS_CONFIG.get("gemini", {}))
         target_port = meta_cfg.get("port", 8084)
+    if provider_id == "custom":
+        target_port = 0
 
     # 1. Look up persistent model settings in Project Gaia SQLite DB
     model_cfg = db.get_model_settings(model_name)
@@ -1010,6 +1063,9 @@ async def chat_completions(request: Request):
         k: v for k, v in body.items()
         if k not in ("messages", "model", "stream")
     }
+    if provider_id == "custom":
+        forward_kwargs["custom_endpoint"] = custom_config["base_url"].rstrip("/") + "/chat/completions"
+        forward_kwargs["custom_api_key"] = custom_config.get("api_key", "")
 
     headers = {
         "Content-Type": "application/json",
@@ -1019,11 +1075,13 @@ async def chat_completions(request: Request):
     # Pass through incoming authorization header or look up default account token
     incoming_auth = request.headers.get("Authorization")
     meta = providers.PROVIDERS_CONFIG.get(provider_id, {})
+    if provider_id == "custom":
+        meta = {"name": custom_config.get("name") or "Custom Provider"}
     external = None
     if provider_id == "external":
         external = db.find_connection_for_model(model_name)
         meta = {"name": external[0]["name"] if external else "external"}
-    if incoming_auth:
+    if incoming_auth and provider_id != "custom":
         headers["Authorization"] = incoming_auth
     elif meta.get("auth_env"):
         env_token = os.getenv(meta["auth_env"])
@@ -1095,6 +1153,8 @@ async def chat_completions(request: Request):
                 },
             )
 
+    if provider_id == "custom" and not custom_config:
+        raise HTTPException(status_code=404, detail="Custom provider is not configured.")
     if external is not None and external[0]["requires_key"] and not external[0].get("api_key"):
         return JSONResponse(status_code=424, content={"error": {
             "message": f"{external[0]['name']} needs an API key. Add one under API connections in Cookie Stacker & Accounts.",
@@ -1748,7 +1808,7 @@ async def api_add_allowed_origin(request: Request):
     
     cleaned = security._clean_origin_string(raw)
     if not cleaned:
-        raise HTTPException(status_code=400, detail="Invalid origin format. Please enter a valid URL (e.g. https://lorebary.com)")
+        raise HTTPException(status_code=400, detail="Invalid origin format. Please enter a valid URL (e.g. https://example.com)")
     
     current_raw = db.get_setting("allowed_origins", "")
     current_list = []
@@ -1758,23 +1818,13 @@ async def api_add_allowed_origin(request: Request):
             current_list.append(c)
     
     candidates = [cleaned]
-    # If a subdomain or domain was added (e.g. https://api.lorebary.com), also add root domain
+    # If a subdomain or domain was added, also add its root domain
     parts = urlsplit(cleaned)
     if parts.hostname and parts.hostname.count(".") >= 2:
         root_host = ".".join(parts.hostname.split(".")[-2:])
         root_origin = f"{parts.scheme}://{root_host}"
         if root_origin not in candidates and root_origin not in current_list:
             candidates.append(root_origin)
-
-    if parts.hostname and "lorebary" in parts.hostname:
-        for extra in ("https://lorebary.com", "https://lorebary.sophiamccarty.com", "https://sophiamccarty.com"):
-            if extra not in candidates and extra not in current_list:
-                candidates.append(extra)
-
-    if parts.hostname and "janitor" in parts.hostname:
-        for extra in ("https://janitorai.com", "https://www.janitorai.com", "https://janitor.ai"):
-            if extra not in candidates and extra not in current_list:
-                candidates.append(extra)
 
     for cand in candidates:
         if cand not in current_list:
@@ -1873,7 +1923,110 @@ async def api_get_limits():
 
 @app.get("/api/models")
 async def api_get_models():
-    return {"models": get_dynamic_models_catalog()}
+    config = get_custom_provider_config()
+    return {"models": get_dynamic_models_catalog() + custom_model_entries(config)}
+
+
+@app.get("/api/custom-provider")
+async def api_get_custom_provider():
+    config = get_custom_provider_config()
+    return {
+        "configured": bool(config),
+        "name": config.get("name", ""),
+        "base_url": config.get("base_url", ""),
+        "api_key_saved": bool(config.get("api_key")),
+        "models": config.get("models", []),
+    }
+
+
+@app.put("/api/custom-provider")
+async def api_save_custom_provider(request: Request):
+    try:
+        data = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON body")
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=400, detail="Invalid custom provider configuration.")
+
+    name = data.get("name")
+    base_url = data.get("base_url")
+    models = data.get("models", [])
+    if not isinstance(name, str) or not name.strip():
+        raise HTTPException(status_code=400, detail="Provider name is required.")
+    if not isinstance(base_url, str):
+        raise HTTPException(status_code=400, detail="A valid base URL is required.")
+    base_url = base_url.strip().rstrip("/")
+    try:
+        parsed_url = urlsplit(base_url)
+        if parsed_url.port == 0:
+            raise ValueError("port must be positive")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Base URL is invalid.") from exc
+    if parsed_url.scheme not in ("http", "https") or not parsed_url.netloc or parsed_url.username or parsed_url.password or parsed_url.query or parsed_url.fragment:
+        raise HTTPException(status_code=400, detail="Base URL must be an HTTP(S) URL without credentials, query, or fragment.")
+    if not parsed_url.path.rstrip("/"):
+        base_url += "/v1"
+    if not isinstance(models, list) or len(models) > 250:
+        raise HTTPException(status_code=400, detail="Provide at most 250 model IDs.")
+    clean_models = []
+    for model_id in models:
+        if not isinstance(model_id, str) or not model_id.strip() or len(model_id.strip()) > 200:
+            raise HTTPException(status_code=400, detail="Each model ID must be a non-empty string of at most 200 characters.")
+        if model_id.strip() not in clean_models:
+            clean_models.append(model_id.strip())
+
+    current = get_custom_provider_config()
+    api_key = data.get("api_key")
+    if not isinstance(api_key, str):
+        raise HTTPException(status_code=400, detail="API key must be text.")
+    api_key = api_key.strip() or current.get("api_key", "")
+    config = {
+        "id": current.get("id") or uuid.uuid4().hex[:12],
+        "name": name.strip()[:80],
+        "base_url": base_url,
+        "api_key": api_key,
+        "models": clean_models,
+    }
+    db.set_setting("custom_provider_config", json.dumps(config))
+    return {"status": "ok", "configured": True, "api_key_saved": bool(api_key), "models": clean_models}
+
+
+@app.delete("/api/custom-provider")
+async def api_delete_custom_provider():
+    with db.get_db_connection() as conn:
+        conn.execute("DELETE FROM settings WHERE key = ?", ("custom_provider_config",))
+        conn.commit()
+    return {"status": "ok"}
+
+
+@app.post("/api/custom-provider/models")
+async def api_discover_custom_provider_models():
+    config = get_custom_provider_config()
+    if not config:
+        raise HTTPException(status_code=400, detail="Save a provider URL and API key before discovering models.")
+    headers = {"Authorization": f"Bearer {config['api_key']}"} if config.get("api_key") else {}
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.get(config["base_url"].rstrip("/") + "/models", headers=headers)
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=502, detail=f"Could not reach custom provider: {exc.__class__.__name__}.") from exc
+    if response.status_code >= 400:
+        raise HTTPException(status_code=502, detail=f"Custom provider model discovery returned HTTP {response.status_code}.")
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail="Custom provider returned invalid model data.") from exc
+    items = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(items, list):
+        raise HTTPException(status_code=502, detail="Custom provider returned an unsupported models response.")
+    model_ids = list(dict.fromkeys(
+        item["id"].strip()
+        for item in items
+        if isinstance(item, dict) and isinstance(item.get("id"), str) and item["id"].strip()
+    ))
+    if len(model_ids) > 250:
+        model_ids = model_ids[:250]
+    return {"models": model_ids}
 
 
 @app.get("/api/model-settings")
@@ -2571,191 +2724,96 @@ async def api_install_tunnel(request: Request):
 
 
 # -------------------------------------------------------------------
-# System Version Control & Update Engine (GitHub Sync & Cache-Buster)
+# GitHub Releases updater
 # -------------------------------------------------------------------
 
 @app.get("/api/system/version")
 async def api_system_version():
-    """Returns local git commit details, branch, remote origin status, and commit log."""
-    repo_dir = str(ROOT_DIR)
-    
+    """Return installed version and the latest published stable GitHub release."""
     local_hash = ""
-    short_hash = ""
-    commit_date = ""
-    commit_message = ""
-    author = ""
-    branch = "main"
-    recent_commits = []
-    
     try:
-        # Get current branch
-        br_res = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=repo_dir, capture_output=True, text=True, timeout=3)
-        if br_res.returncode == 0:
-            branch = br_res.stdout.strip() or "main"
-            
-        # Get HEAD commit details
-        head_res = subprocess.run(["git", "log", "-1", "--format=%H|%h|%an|%ci|%s"], cwd=repo_dir, capture_output=True, text=True, timeout=3)
-        if head_res.returncode == 0 and head_res.stdout.strip():
-            parts = head_res.stdout.strip().split("|", 4)
-            if len(parts) == 5:
-                local_hash, short_hash, author, commit_date, commit_message = parts
-            else:
-                local_hash = head_res.stdout.strip()
-                short_hash = local_hash[:7]
-                
-        # Get recent commit log (up to 12 commits)
-        log_res = subprocess.run(["git", "log", "-12", "--format=%H|%h|%an|%ci|%s"], cwd=repo_dir, capture_output=True, text=True, timeout=4)
-        if log_res.returncode == 0:
-            for line in log_res.stdout.strip().splitlines():
-                if not line.strip():
-                    continue
-                lp = line.split("|", 4)
-                if len(lp) == 5:
-                    recent_commits.append({
-                        "hash": lp[0],
-                        "short": lp[1],
-                        "author": lp[2],
-                        "date": lp[3],
-                        "message": lp[4]
-                    })
-    except Exception as e:
-        local_hash = local_hash or "unknown"
-        short_hash = short_hash or "v2.5"
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=str(ROOT_DIR),
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+        )
+        if result.returncode == 0:
+            local_hash = result.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        pass
 
-    # Query GitHub remote
-    remote_hash = ""
-    remote_short = ""
-    is_latest = True
-    commits_behind = 0
-    remote_error = None
-    
-    try:
-        # Check origin HEAD via git ls-remote
-        ls_res = subprocess.run(["git", "ls-remote", "origin", f"refs/heads/{branch}"], cwd=repo_dir, capture_output=True, text=True, timeout=6)
-        if ls_res.returncode == 0 and ls_res.stdout.strip():
-            first_line = ls_res.stdout.strip().splitlines()[0]
-            remote_hash = first_line.split()[0].strip()
-            remote_short = remote_hash[:7]
-            if local_hash and remote_hash:
-                if local_hash == remote_hash:
-                    is_latest = True
-                    commits_behind = 0
-                else:
-                    is_latest = False
-                    cnt_res = subprocess.run(["git", "rev-list", "--count", f"HEAD..{remote_hash}"], cwd=repo_dir, capture_output=True, text=True, timeout=3)
-                    if cnt_res.returncode == 0 and cnt_res.stdout.strip().isdigit():
-                        commits_behind = int(cnt_res.stdout.strip())
-                    else:
-                        commits_behind = 1
-        elif ls_res.returncode != 0:
-            remote_error = ls_res.stderr.strip() or "Remote origin unreachable"
-            is_latest = None
-    except subprocess.TimeoutExpired:
-        remote_error = "GitHub check timed out (offline or slow connection)"
-        is_latest = None
-    except Exception as exc:
-        remote_error = str(exc)
-        is_latest = None
-
-    return JSONResponse({
+    current_version = updater.get_current_version()
+    release_info = {
         "ok": True,
-        "version_name": "v2.5.0-Sing",
-        "branch": branch,
+        "version_name": f"v{current_version}",
+        "current_version": current_version,
         "local_commit": local_hash,
-        "short_commit": short_hash,
-        "commit_date": commit_date,
-        "commit_message": commit_message,
-        "author": author,
-        "remote_commit": remote_hash,
-        "remote_short": remote_short,
-        "is_latest": is_latest,
-        "commits_behind": commits_behind,
-        "remote_repo": "JonesthemBones/Project-Gaia",
-        "remote_error": remote_error,
-        "recent_commits": recent_commits,
+        "short_commit": local_hash[:7],
+        "remote_repo": updater.REPOSITORY,
+        "branch": "stable",
+        "is_latest": None,
+        "release_available": False,
+        "latest_version": "",
+        "latest_url": f"https://github.com/{updater.REPOSITORY}/releases",
+        "release_name": "",
+        "release_notes": "",
+        "published_at": "",
+        "commits_behind": 0,
+        "remote_error": None,
         "cache_token": int(time.time()),
-    })
+    }
+    try:
+        release = await asyncio.to_thread(updater.fetch_latest_release)
+        is_latest = updater.versions_match(current_version, release["tag_name"])
+        release_info.update({
+            "is_latest": is_latest,
+            "release_available": True,
+            "latest_version": release["tag_name"],
+            "latest_url": release["html_url"],
+            "release_name": release["name"],
+            "release_notes": release["body"],
+            "published_at": release["published_at"],
+            "commits_behind": 0 if is_latest else 1,
+        })
+    except updater.UpdateError as exc:
+        release_info["remote_error"] = str(exc)
+
+    return JSONResponse(release_info)
 
 
 @app.post("/api/system/update")
 async def api_system_update():
-    """Pulls latest files from GitHub origin/main, verifies integrity, and prepares cache-busted reload."""
-    repo_dir = str(ROOT_DIR)
-    logs = []
-    
-    logs.append(f"Initiating Project Gaia core sync for {repo_dir}...")
-    logs.append("Target remote: https://github.com/JonesthemBones/Project-Gaia.git [main]")
-    
-    old_hash = ""
-    new_hash = ""
-    
+    """Install the latest published stable GitHub release."""
+    logs = ["Checking GitHub Releases for the latest stable version..."]
     try:
-        # Get old HEAD
-        h_res = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo_dir, capture_output=True, text=True, timeout=3)
-        if h_res.returncode == 0:
-            old_hash = h_res.stdout.strip()
-            logs.append(f"Current local HEAD: {old_hash[:7]}")
-
-        # Check working tree status
-        stashed = False
-        st_res = subprocess.run(["git", "status", "--porcelain"], cwd=repo_dir, capture_output=True, text=True, timeout=3)
-        if st_res.returncode == 0 and st_res.stdout.strip():
-            logs.append("Notice: Local uncommitted files detected. Preserving workspace state...")
-            s_res = subprocess.run(["git", "stash", "save", "gaia-auto-update"], cwd=repo_dir, capture_output=True, text=True, timeout=4)
-            stashed = (s_res.returncode == 0)
-
-        # Execute git fetch
-        logs.append("Fetching latest refs from origin/main...")
-        f_res = subprocess.run(["git", "fetch", "origin", "main"], cwd=repo_dir, capture_output=True, text=True, timeout=12)
-        if f_res.returncode != 0:
-            err = f_res.stderr.strip() or f_res.stdout.strip()
-            logs.append(f"[!] Fetch failed: {err}")
-            if stashed:
-                subprocess.run(["git", "stash", "pop"], cwd=repo_dir, capture_output=True, text=True, timeout=4)
-            return JSONResponse({"ok": False, "error": err, "logs": logs}, status_code=500)
-            
-        # Execute git pull
-        logs.append("Pulling updates from origin/main...")
-        p_res = subprocess.run(["git", "pull", "origin", "main"], cwd=repo_dir, capture_output=True, text=True, timeout=15)
-        for line in (p_res.stdout + "\n" + p_res.stderr).splitlines():
-            if line.strip():
-                logs.append(f"  {line.strip()}")
-                
-        if stashed:
-            subprocess.run(["git", "stash", "pop"], cwd=repo_dir, capture_output=True, text=True, timeout=4)
-
-        # Get new HEAD
-        nh_res = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo_dir, capture_output=True, text=True, timeout=3)
-        if nh_res.returncode == 0:
-            new_hash = nh_res.stdout.strip()
-            logs.append(f"New local HEAD: {new_hash[:7]}")
-
-        updated = (old_hash != new_hash)
-        if updated:
-            logs.append(f"✓ Project Gaia updated successfully ({old_hash[:7]} -> {new_hash[:7]}).")
+        result = await asyncio.to_thread(updater.install_latest_release)
+        release = result["release"]
+        logs.append(f"Latest stable release: {release['tag_name']}")
+        if result["updated"]:
+            logs.append(f"Installed {result['files_updated']} files from the GitHub release archive.")
+            logs.append("Local data, credentials, virtual environments, and local binaries were preserved.")
+            logs.append("Restart Project Gaia to load the updated Python code.")
         else:
-            logs.append("✓ Project Gaia is already on the latest revision.")
-            
-        logs.append("Generating cache-bypass token and preparing instant reload...")
-        cache_buster = f"v{int(time.time())}_{new_hash[:7]}"
-        logs.append(f"Active cache-buster token: {cache_buster}")
-        
+            logs.append("Project Gaia is already on the latest stable release.")
         return JSONResponse({
             "ok": True,
-            "updated": updated,
-            "old_commit": old_hash,
-            "new_commit": new_hash,
-            "short_commit": new_hash[:7],
-            "cache_token": cache_buster,
+            "updated": result["updated"],
+            "version": result["version"],
+            "release_url": release["html_url"],
+            "restart_required": result["updated"],
+            "cache_token": f"v{int(time.time())}_{result['version']}",
             "logs": logs
         })
-    except Exception as exc:
-        logs.append(f"[!] Update execution failed: {str(exc)}")
+    except updater.UpdateError as exc:
+        logs.append(f"[!] Update failed: {exc}")
         return JSONResponse({
             "ok": False,
             "error": str(exc),
             "logs": logs
-        }, status_code=500)
+        }, status_code=503)
 
 
 # -------------------------------------------------------------------
@@ -2931,7 +2989,7 @@ def main():
         total_accounts = 0
 
     # Clean terminal styling (adaptive left-aligned layout; never breaks on narrow Termux screens)
-    use_color = sys.stdout.isatty()
+    use_color = sys.stdout.isatty() and sys.platform != "win32"
     C_BOLD = "\033[1m" if use_color else ""
     C_GREEN = "\033[32m" if use_color else ""
     C_CYAN = "\033[36m" if use_color else ""
@@ -2941,7 +2999,7 @@ def main():
     lan_ip = get_lan_ip() if host not in ("127.0.0.1", "localhost", "::1") else None
 
     print(f"\n  {C_BOLD}Project Gaia Gateway{C_RESET} {C_GREEN}● online{C_RESET}\n", flush=True)
-    print(f"  {C_BOLD}➜{C_RESET}  {C_DIM}Local:{C_RESET}    {C_CYAN}http://localhost:{port}{C_RESET}", flush=True)
+    print(f"  {C_BOLD}➜{C_RESET}  {C_DIM}Open Gaia in your browser:{C_RESET}  {C_CYAN}http://localhost:{port}{C_RESET}", flush=True)
     if lan_ip:
         print(f"  {C_BOLD}➜{C_RESET}  {C_DIM}Network:{C_RESET}  {C_CYAN}http://{lan_ip}:{port}{C_RESET} {C_DIM}(Phone & LAN){C_RESET}", flush=True)
 

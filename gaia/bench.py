@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Test bench: scripted chats sent through the gateway the way JanitorAI would send them (`model@preset`, streaming),
+Test bench: scripted chats sent through the gateway the way a chat client would send them (`model@preset`, streaming),
 then checked against the request log, so nobody has to roleplay to find out whether search, the search focus and
 the clean-up of the reply work.
 
@@ -129,7 +129,7 @@ def builtin_scenarios() -> List[Dict[str, Any]]:
 
 
 def with_card(scenario: Dict[str, Any], card: str) -> List[Dict[str, Any]]:
-    """The messages JanitorAI would send: the character card first (unless the scenario brings its own), then the chat."""
+    """Build chat-client messages: the character card first (unless the scenario brings its own), then the chat."""
     msgs = [dict(m) for m in scenario["messages"]]
     if msgs[0]["role"] != "system":
         msgs.insert(0, {"role": "system", "content": card or DEFAULT_CARD})
@@ -198,12 +198,12 @@ Sender = Callable[..., Awaitable[Dict[str, Any]]]
 
 
 async def http_sender(base_url: str, model_ref: str, messages: List[Dict[str, Any]], tag: str, timeout: float) -> Dict[str, Any]:
-    """Send one streaming chat to the gateway like JanitorAI does and collect what a client would see."""
+    """Send one streaming chat to the gateway like a chat client does and collect what a client would see."""
     import httpx
     started = time.monotonic()
     content, reasoning, status, error = [], [], 0, ""
     body = {"model": model_ref, "messages": messages, "stream": True}
-    headers = {"Origin": "https://janitorai.com", "X-Gaia-Tag": tag, "Content-Type": "application/json"}
+    headers = {"Origin": "http://localhost", "X-Gaia-Tag": tag, "Content-Type": "application/json"}
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
             async with client.stream("POST", f"{base_url}/v1/chat/completions", json=body, headers=headers) as res:

@@ -358,7 +358,7 @@ body.dock-vertical .glass-dock-item:hover {
   background-color: rgba(0, 0, 0, 0.08);
 }
 
-/* Active Terracotta Pip */
+/* Active Gaia mint indicator */
 .glass-dock-item.active::after {
   content: '';
   position: absolute;
@@ -366,8 +366,8 @@ body.dock-vertical .glass-dock-item:hover {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background-color: var(--brand-primary, #d97757);
-  box-shadow: 0 0 6px var(--brand-primary, #d97757);
+  background-color: var(--brand-primary, #62c8a6);
+  box-shadow: 0 0 6px var(--brand-primary, #62c8a6);
 }
 
 body.dock-vertical .glass-dock-item.active::after {
@@ -402,7 +402,7 @@ body.dock-vertical .glass-dock-item.active::after {
 /* 1. Playground - Kinetic Play Launcher */
 .glass-dock-item[data-tab="playground"]:hover svg {
   transform: translateX(3px) scale(1.18);
-  color: var(--brand-primary, #d97757);
+  color: var(--brand-primary, #62c8a6);
 }
 .glass-dock-item[data-tab="playground"]:active svg {
   transform: translateX(1px) scale(0.95);
@@ -411,7 +411,7 @@ body.dock-vertical .glass-dock-item.active::after {
 /* 2. Control Center - 4-Square Blossom Bloom */
 .glass-dock-item[data-tab="control"]:hover svg {
   transform: scale(1.1) rotate(-4deg);
-  color: var(--brand-primary, #d97757);
+  color: var(--brand-primary, #62c8a6);
 }
 .glass-dock-item[data-tab="control"]:hover svg rect:nth-child(1) {
   transform: translate(-1.5px, -1.5px);
@@ -429,7 +429,7 @@ body.dock-vertical .glass-dock-item.active::after {
 /* 3. Limits & Quotas - Elastic Dollar Bounce */
 .glass-dock-item[data-tab="limits"]:hover svg {
   animation: navDollarBounce 0.44s var(--ease-spring) forwards;
-  color: var(--brand-primary, #d97757);
+  color: var(--brand-primary, #62c8a6);
 }
 .glass-dock-item[data-tab="limits"]:hover svg path {
   stroke-width: 2.2px;
@@ -438,13 +438,13 @@ body.dock-vertical .glass-dock-item.active::after {
 /* 4. Available Models - 3D Isometric Hexagon Twist */
 .glass-dock-item[data-tab="models"]:hover svg {
   animation: navCubeTwist 0.48s var(--ease-spring) forwards;
-  color: var(--brand-primary, #d97757);
+  color: var(--brand-primary, #62c8a6);
 }
 
 /* 5. Cookie Stacker - Character Nod & Shoulders */
 .glass-dock-item[data-tab="cookies"]:hover svg {
   transform: scale(1.15);
-  color: var(--brand-primary, #d97757);
+  color: var(--brand-primary, #62c8a6);
 }
 .glass-dock-item[data-tab="cookies"]:hover svg circle {
   transform: translateY(-2px);
@@ -456,15 +456,15 @@ body.dock-vertical .glass-dock-item.active::after {
 /* 6. Gaia-Access - Orbital Spin */
 .glass-dock-item[data-tab="tunnel"]:hover svg {
   transform: rotate(45deg) scale(1.16);
-  color: var(--brand-primary, #d97757);
+  color: var(--brand-primary, #62c8a6);
 }
 
-/* 8. Janitor Bio Studio - Broom Sweep & Sparkle Motion */
+/* 8. Gaia Bio Studio - Broom Sweep & Sparkle Motion */
 .glass-dock-item[data-dock-id="bio"]:hover svg,
 .glass-dock-item[data-tab="bio"]:hover svg {
   transform-origin: 30% 80% !important;
   animation: broomSweepMotion 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
-  color: var(--brand-primary, #d97757);
+  color: var(--brand-primary, #62c8a6);
 }
 
 /* 9. Updates & Version Control - Sync Spin & Pulse */
@@ -472,7 +472,7 @@ body.dock-vertical .glass-dock-item.active::after {
 .glass-dock-item[data-tab="updates"]:hover svg {
   transform-origin: 50% 50% !important;
   animation: updateSyncSpin 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
-  color: var(--brand-primary, #d97757);
+  color: var(--brand-primary, #62c8a6);
 }
 
 @keyframes updateSyncSpin {
@@ -488,8 +488,8 @@ body.dock-vertical .glass-dock-item.active::after {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--brand-primary, #d97757);
-  box-shadow: 0 0 8px rgba(217, 119, 87, 0.9);
+  background: var(--brand-primary, #62c8a6);
+  box-shadow: 0 0 8px rgba(98, 200, 166, 0.9);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.25s ease, transform 0.25s ease;
@@ -504,8 +504,8 @@ body.dock-vertical .glass-dock-item.active::after {
   animation: dockBadgePulse 2s infinite ease-in-out;
 }
 @keyframes dockBadgePulse {
-  0%, 100% { transform: scale(1); opacity: 1; box-shadow: 0 0 6px #d97757; }
-  50% { transform: scale(1.4); opacity: 0.7; box-shadow: 0 0 12px #d97757; }
+  0%, 100% { transform: scale(1); opacity: 1; box-shadow: 0 0 6px #62c8a6; }
+  50% { transform: scale(1.4); opacity: 0.7; box-shadow: 0 0 12px #62c8a6; }
 }
 
 @keyframes broomSweepMotion {
@@ -651,8 +651,8 @@ body.dock-vertical .glass-dock-item.active::after {
 }
 
 .claude-settings-search-input:focus {
-  border-color: var(--brand-primary, #d97757);
-  box-shadow: 0 0 0 3px rgba(217, 119, 87, 0.18);
+  border-color: var(--brand-primary, #62c8a6);
+  box-shadow: 0 0 0 3px rgba(98, 200, 166, 0.18);
 }
 
 .claude-settings-nav-list {
@@ -884,7 +884,7 @@ body.dock-vertical .glass-dock-item.active::after {
 }
 
 .claude-switch input:checked + .claude-switch-slider {
-  background-color: var(--brand-primary, #d97757);
+  background-color: var(--brand-primary, #62c8a6);
 }
 
 .claude-switch input:checked + .claude-switch-slider::before {
@@ -935,7 +935,7 @@ body.dock-vertical .glass-dock-item.active::after {
 }
 
 .claude-custom-select-btn:hover {
-  border-color: var(--brand-primary, #d97757);
+  border-color: var(--brand-primary, #62c8a6);
 }
 
 .claude-custom-select-menu {
@@ -991,7 +991,7 @@ body.dock-vertical .glass-dock-item.active::after {
 }
 
 .claude-select-option.active {
-  color: var(--brand-primary, #d97757);
+  color: var(--brand-primary, #62c8a6);
   font-weight: 550;
 }
 
@@ -1013,7 +1013,7 @@ body.dock-vertical .glass-dock-item.active::after {
 
 .claude-select-option.active .option-check {
   display: block;
-  color: var(--brand-primary, #d97757);
+  color: var(--brand-primary, #62c8a6);
 }
 
 .claude-native-select {
@@ -1054,7 +1054,7 @@ body.dock-vertical .glass-dock-item.active::after {
 
 .claude-custom-select-wrap.open .claude-select-chevron {
   transform: rotate(180deg);
-  color: var(--brand-primary, #d97757);
+  color: var(--brand-primary, #62c8a6);
 }
 
 .claude-custom-select-wrap.open > .claude-custom-select-menu,
@@ -1140,7 +1140,7 @@ body.dock-vertical .glass-dock-item.active::after {
 }
 
 .claude-settings-textarea:focus {
-  border-color: var(--brand-primary, #d97757);
+  border-color: var(--brand-primary, #62c8a6);
 }
 
 .claude-settings-connectors-grid {
@@ -1166,7 +1166,7 @@ body.dock-vertical .glass-dock-item.active::after {
 }
 
 .claude-connector-card:hover {
-  border-color: var(--brand-primary, #d97757);
+  border-color: var(--brand-primary, #62c8a6);
 }
 
 .claude-connector-icon {
@@ -1209,11 +1209,11 @@ body.dock-vertical .glass-dock-item.active::after {
   height: 100%;
   border-radius: 50%;
   background: var(--bg-surface, #21201f);
-  border: 1.5px solid var(--brand-primary, #d97757);
+  border: 1.5px solid var(--brand-primary, #62c8a6);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--brand-primary, #d97757);
+  color: var(--brand-primary, #62c8a6);
   overflow: hidden;
   position: relative;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -1226,7 +1226,7 @@ body.dock-vertical .glass-dock-item.active::after {
 .user-profile-avatar-wrap:hover .user-profile-avatar-circle,
 .user-profile-avatar-wrap:focus-visible .user-profile-avatar-circle {
   border-color: #e08364;
-  box-shadow: 0 0 0 3px rgba(217, 119, 87, 0.22);
+  box-shadow: 0 0 0 3px rgba(98, 200, 166, 0.22);
 }
 
 .user-avatar-img {
@@ -1244,7 +1244,7 @@ body.dock-vertical .glass-dock-item.active::after {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--brand-primary, #d97757);
+  background: var(--brand-primary, #62c8a6);
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -1290,8 +1290,8 @@ body.dock-vertical .glass-dock-item.active::after {
 }
 
 .user-profile-name-input:focus {
-  border-color: var(--brand-primary, #d97757);
-  box-shadow: 0 0 0 3px rgba(217, 119, 87, 0.18);
+  border-color: var(--brand-primary, #62c8a6);
+  box-shadow: 0 0 0 3px rgba(98, 200, 166, 0.18);
 }
 
 .user-profile-name-save-btn {
@@ -1301,7 +1301,7 @@ body.dock-vertical .glass-dock-item.active::after {
   width: 28px;
   height: 28px;
   border-radius: 6px;
-  background: var(--brand-primary, #d97757);
+  background: var(--brand-primary, #62c8a6);
   color: #ffffff;
   border: none;
   cursor: pointer;
@@ -1315,7 +1315,7 @@ body.dock-vertical .glass-dock-item.active::after {
 }
 
 .user-profile-name-save-btn.saved {
-  background: #10b981 !important;
+  background: #62c8a6 !important;
   transform: scale(1.08);
 }
 
@@ -1445,13 +1445,13 @@ html.reduce-motion *::after {
 }
 
 .user-profile-endpoint-row:hover {
-  border-color: var(--brand-primary, #d97757);
-  background-color: rgba(217, 119, 87, 0.05);
+  border-color: var(--brand-primary, #62c8a6);
+  background-color: rgba(98, 200, 166, 0.05);
 }
 
 .user-profile-endpoint-row.copied {
-  border-color: #10b981;
-  background-color: rgba(16, 185, 129, 0.08);
+  border-color: #62c8a6;
+  background-color: rgba(98, 200, 166, 0.08);
 }
 
 .user-profile-endpoint-text {
@@ -1469,7 +1469,7 @@ html.reduce-motion *::after {
   gap: 5px;
   background: transparent;
   border: none;
-  color: var(--brand-primary, #d97757);
+  color: var(--brand-primary, #62c8a6);
   font-family: var(--font-sans);
   font-size: 11.5px;
   font-weight: 600;
@@ -1485,7 +1485,7 @@ html.reduce-motion *::after {
 }
 
 .user-profile-endpoint-row.copied .user-profile-copy-btn {
-  color: #10b981;
+  color: #62c8a6;
 }
 
 /* Page-wide smooth theme transition */
@@ -1611,9 +1611,9 @@ html.theme-transitioning *::after {
   }
 
   .claude-settings-nav-item.active {
-    background: var(--brand-primary, #d97757) !important;
+    background: var(--brand-primary, #62c8a6) !important;
     color: #ffffff !important;
-    border-color: var(--brand-primary, #d97757) !important;
+    border-color: var(--brand-primary, #62c8a6) !important;
   }
 
   .claude-settings-main {
@@ -1704,13 +1704,13 @@ html.theme-transitioning *::after {
   }
 
   /* Chat Mode: strictly suppress mobile sidebar toggle and drawer */
-  body.is-janitor-chat-active .m-sidebar-toggle,
-  html.is-janitor-chat-active .m-sidebar-toggle,
-  body.is-janitor-chat-active #gaia-sidebar-toggle,
-  html.is-janitor-chat-active #gaia-sidebar-toggle,
-  body.is-janitor-chat-active .m-sidebar,
-  body.is-janitor-chat-active #gaia-mobile-sidebar,
-  body.is-janitor-chat-active .m-sidebar-scrim {
+  body.is-bio-chat-active .m-sidebar-toggle,
+  html.is-bio-chat-active .m-sidebar-toggle,
+  body.is-bio-chat-active #gaia-sidebar-toggle,
+  html.is-bio-chat-active #gaia-sidebar-toggle,
+  body.is-bio-chat-active .m-sidebar,
+  body.is-bio-chat-active #gaia-mobile-sidebar,
+  body.is-bio-chat-active .m-sidebar-scrim {
     display: none !important;
     visibility: hidden !important;
     opacity: 0 !important;
@@ -1910,8 +1910,8 @@ html.theme-transitioning *::after {
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: rgba(217, 119, 87, 0.2);
-    color: var(--brand-primary, #d97757);
+    background: rgba(98, 200, 166, 0.2);
+    color: var(--brand-primary, #62c8a6);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1943,7 +1943,7 @@ html.theme-transitioning *::after {
     color: var(--text-muted, #78716c);
   }
   .m-sidebar-user-badge.cloud {
-    color: #10b981;
+    color: #62c8a6;
   }
   .m-sidebar-gear-btn {
     width: 32px;
@@ -1989,8 +1989,8 @@ html.theme-transitioning *::after {
     background: var(--bg-surface-hover, rgba(255, 255, 255, 0.08));
   }
   .m-sidebar-item.active {
-    background: rgba(217, 119, 87, 0.16);
-    color: var(--brand-primary, #d97757);
+    background: rgba(98, 200, 166, 0.16);
+    color: var(--brand-primary, #62c8a6);
     font-weight: 600;
   }
   .m-sidebar-item.active::before {
@@ -2001,7 +2001,7 @@ html.theme-transitioning *::after {
     bottom: 12px;
     width: 3px;
     border-radius: 3px;
-    background: var(--brand-primary, #d97757);
+    background: var(--brand-primary, #62c8a6);
   }
   .m-sidebar-icon {
     width: 22px;
@@ -2063,8 +2063,8 @@ html.theme-transitioning *::after {
   .claude-top-model-chip:active,
   .claude-top-model-chip.active {
     transform: scale(0.96);
-    border-color: var(--brand-primary, #d97757);
-    background: rgba(217, 119, 87, 0.12);
+    border-color: var(--brand-primary, #62c8a6);
+    background: rgba(98, 200, 166, 0.12);
   }
   .claude-top-model-name {
     white-space: nowrap;
@@ -2136,14 +2136,14 @@ html.theme-transitioning *::after {
   transform: translateY(0) scale(1);
 }
 .claude-scroll-bottom-fab:hover {
-  border-color: var(--brand-primary, #d97757);
+  border-color: var(--brand-primary, #62c8a6);
   color: #ffffff;
   transform: translateY(-2px) scale(1.04);
 }
 .claude-scroll-bottom-fab:active {
   transform: scale(0.94);
-  border-color: var(--brand-primary, #d97757);
-  color: var(--brand-primary, #d97757);
+  border-color: var(--brand-primary, #62c8a6);
+  color: var(--brand-primary, #62c8a6);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -8,7 +8,7 @@
  * - Offline fallback screen for total disconnection
  */
 
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const CACHE_NAME = `gaia-cache-${CACHE_VERSION}`;
 const OFFLINE_URL = '/static/offline.html';
 

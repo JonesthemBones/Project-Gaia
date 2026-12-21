@@ -148,7 +148,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  filter: drop-shadow(0 0 24px rgba(234, 88, 12, 0.65));
+  filter: drop-shadow(0 0 24px rgba(70, 183, 160, 0.5));
   animation: skiper7LogoFloat 3s ease-in-out infinite alternate;
   flex-shrink: 0;
 }
@@ -168,13 +168,13 @@
   font-size: clamp(1.6rem, 5vw, 4.5rem);
   color: #ffffff;
   text-align: left;
-  text-shadow: 0 4px 28px rgba(0, 0, 0, 0.9), 0 0 35px rgba(234, 88, 12, 0.45);
+  text-shadow: 0 4px 28px rgba(0, 0, 0, 0.9), 0 0 35px rgba(70, 183, 160, 0.35);
   max-width: 100%;
   overflow-wrap: break-word;
 }
 
 .skiper7-brand-title span {
-  color: #f97316;
+  color: var(--brand-primary, #62c8a6);
 }
 
 /* ==========================================================================
@@ -205,9 +205,9 @@
 .skiper7-progress-fill {
   width: 0%;
   height: 100%;
-  background: linear-gradient(90deg, #ea580c, #f97316, #fb923c);
+  background: linear-gradient(90deg, #8de5c1, #46b7a0, #5688c9);
   border-radius: 999px;
-  box-shadow: 0 0 8px #f97316;
+  box-shadow: 0 0 8px rgba(70, 183, 160, 0.65);
   transition: width 0.05s linear;
 }
 
@@ -227,8 +227,8 @@
 
 /* Keyframe Animations */
 @keyframes skiper7LogoFloat {
-  0% { transform: translateY(0px) scale(1); filter: drop-shadow(0 0 14px rgba(234, 88, 12, 0.45)); }
-  100% { transform: translateY(-4px) scale(1.04); filter: drop-shadow(0 0 22px rgba(249, 115, 22, 0.7)); }
+  0% { transform: translateY(0px) scale(1); filter: drop-shadow(0 0 14px rgba(70, 183, 160, 0.35)); }
+  100% { transform: translateY(-4px) scale(1.04); filter: drop-shadow(0 0 22px rgba(141, 229, 193, 0.6)); }
 }
 
 @keyframes skiper7TextPulse {

@@ -6,34 +6,7 @@ title Project Gaia Unified AI Gateway
 set "ROOT_DIR=%~dp0"
 set "GAIA_DIR=%ROOT_DIR%gaia"
 
-:: 0. Auto-Updater [Pulls latest updates automatically on startup]
-if not "%GAIA_NO_UPDATE%"=="1" (
-    if not "%~1"=="--no-update" (
-        where git >nul 2>&1
-        if !errorlevel! equ 0 (
-            if exist "%ROOT_DIR%.git" (
-                pushd "%ROOT_DIR%"
-                echo   [*] Checking for updates...
-                git fetch --quiet origin main >nul 2>&1
-                for /f "delims=" %%i in ('git rev-parse HEAD 2^>nul') do set "LOCAL_HASH=%%i"
-                for /f "delims=" %%i in ('git rev-parse FETCH_HEAD 2^>nul') do set "REMOTE_HASH=%%i"
-                if not defined REMOTE_HASH (
-                    for /f "delims=" %%i in ('git rev-parse origin/main 2^>nul') do set "REMOTE_HASH=%%i"
-                )
-                if defined LOCAL_HASH if defined REMOTE_HASH (
-                    if not "!LOCAL_HASH!"=="!REMOTE_HASH!" (
-                        echo   [+] Updating Project Gaia to latest version...
-                        git pull --ff-only origin main >nul 2>&1 || git pull origin main >nul 2>&1
-                        echo   [*] Successfully updated Project Gaia!
-                    ) else (
-                        echo   [✓] Project Gaia is up to date!
-                    )
-                )
-                popd
-            )
-        )
-    )
-)
+for %%A in (%*) do if /I "%%~A"=="--no-update" set "GAIA_NO_UPDATE=1"
 
 :: 1. Detect Python Executable
 set "PYTHON_EXE="
@@ -126,6 +99,12 @@ if errorlevel 1 (
     )
 )
 
+:: Install stable GitHub releases before launching the server.
+if not "%GAIA_NO_UPDATE%"=="1" if /I not "%~1"=="update" if /I not "%~1"=="upgrade" (
+    echo   [*] Checking GitHub Releases...
+    "%PYTHON_EXE%" %PYTHON_ARGS% cli.py update --automatic
+)
+
 :: 3. Route CLI subcommands vs Gateway Server
 set "ARG1=%~1"
 
@@ -174,7 +153,7 @@ for %%P in (5000) do (
 
 :: Launch Gateway Server
 :: --lan listens on all interfaces so phones / other PCs can connect with the gateway key.
-:: --no-update skips the automatic startup git pull.
+:: --no-update skips the automatic GitHub release check.
 :: Default is this machine only.
 set "GAIA_LAN="
 for %%A in (%*) do if /I "%%~A"=="--lan" set "GAIA_LAN=1"

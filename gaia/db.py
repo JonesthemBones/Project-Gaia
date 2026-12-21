@@ -44,7 +44,7 @@ DB_PATH = DATA_DIR / "gaia.db"
 ROOT_DIR = MODULE_DIR.parent
 
 # Settings whose values are secrets: stored encrypted, never returned by get_all_settings().
-SECRET_SETTINGS = {"gateway_key", "search_api_key"}
+SECRET_SETTINGS = {"gateway_key", "search_api_key", "custom_provider_config"}
 
 _INIT_DONE = False
 _INIT_LOCK = threading.Lock()
@@ -375,7 +375,7 @@ def _create_tables() -> None:
                 messages INTEGER NOT NULL DEFAULT 0,
                 is_unmasked BOOLEAN NOT NULL DEFAULT 0,
                 definition_private BOOLEAN NOT NULL DEFAULT 1,
-                source TEXT NOT NULL DEFAULT 'janitorai',
+                source TEXT NOT NULL DEFAULT 'card',
                 raw_payload_json TEXT NOT NULL DEFAULT '{}',
                 created_at REAL NOT NULL DEFAULT 0.0,
                 updated_at REAL NOT NULL DEFAULT 0.0
@@ -451,7 +451,7 @@ def _create_tables() -> None:
                 creator_name, 
                 creator_name, 
                 creator_avatar, 
-                'JanitorAI author with ' || count(*) || ' character cards', 
+                'Character card creator with ' || count(*) || ' authored cards',
                 0, 
                 count(*), 
                 strftime('%s', 'now')
@@ -472,7 +472,7 @@ def _create_tables() -> None:
         conn.execute("""
             UPDATE connect_creators 
             SET bio = ''
-            WHERE bio LIKE 'Creator of %' OR bio LIKE 'JanitorAI author of %'
+            WHERE bio LIKE 'Creator of %' OR bio LIKE 'Character card creator of %'
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS idx_connect_cards_creator ON connect_cards(creator_id);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_connect_cards_updated ON connect_cards(updated_at DESC);")
@@ -1604,7 +1604,7 @@ def set_model_settings(model: str, cfg: Dict[str, Any], sync_family: bool = True
     raw = json.dumps(clean_cfg)
     set_setting(f"model_cfg:{m}", raw)
 
-    # Also keep base family variants synchronized so Janitor AI / client variants inherit settings
+    # Also keep base family variants synchronized so browser and other client variants inherit settings
     if sync_family:
         candidates = _get_family_candidates(m)
         for cand in candidates:
@@ -3122,7 +3122,7 @@ def save_connect_card(card: Dict[str, Any]) -> None:
             int(card.get("messages") or 0),
             1 if (card.get("is_unmasked") or card.get("isUnmasked") or (card.get("personality") and len(str(card.get("personality")).strip()) > 0 and not card.get("definition_private") and not card.get("definitionPrivate"))) else 0,
             1 if (card.get("definition_private") or card.get("definitionPrivate")) and not (card.get("is_unmasked") or card.get("isUnmasked")) else 0,
-            str(card.get("source") or "janitorai"),
+            str(card.get("source") or "card"),
             json.dumps(card),
             float(card.get("created_at")) if isinstance(card.get("created_at"), (int, float)) else now,
             now
@@ -3336,7 +3336,7 @@ def save_creator_profile(creator: Dict[str, Any]) -> None:
                 display_name = CASE WHEN length(excluded.display_name) > 0 AND excluded.display_name != excluded.creator_id THEN excluded.display_name ELSE connect_creators.display_name END,
                 avatar_url = CASE WHEN length(excluded.avatar_url) > 0 THEN excluded.avatar_url ELSE connect_creators.avatar_url END,
                 bio = CASE 
-                    WHEN (excluded.bio LIKE 'Creator of %' OR excluded.bio LIKE 'JanitorAI author of %' OR length(excluded.bio) = 0) AND length(connect_creators.bio) > 0 AND connect_creators.bio NOT LIKE 'Creator of %' AND connect_creators.bio NOT LIKE 'JanitorAI author of %' THEN connect_creators.bio
+                    WHEN (excluded.bio LIKE 'Creator of %' OR excluded.bio LIKE 'Character card creator of %' OR length(excluded.bio) = 0) AND length(connect_creators.bio) > 0 AND connect_creators.bio NOT LIKE 'Creator of %' AND connect_creators.bio NOT LIKE 'Character card creator of %' THEN connect_creators.bio
                     WHEN length(excluded.bio) > 0 THEN excluded.bio 
                     ELSE connect_creators.bio 
                 END,
@@ -3414,7 +3414,7 @@ def get_creator_profile(creator_id: str) -> Optional[Dict[str, Any]]:
                 "username": card_row["creator_name"] or cid,
                 "displayName": card_row["creator_name"] or cid,
                 "avatar": syn_av,
-                "bio": f"JanitorAI creator with {card_row['bot_cnt']} authored cards",
+                "bio": f"Character card creator with {card_row['bot_cnt']} authored cards",
                 "followers": 0,
                 "totalBots": card_row["bot_cnt"],
                 "badges": [],

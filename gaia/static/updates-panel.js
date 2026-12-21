@@ -35,33 +35,29 @@
     },
     {
       id: 'check',
-      label: '2. check-origin',
-      command: 'gaia check-origin --repo JonesthemBones/Project-Gaia',
+      label: '2. check-release',
+      command: 'gaia update --check',
       lines: [
-        { text: '  Connecting to remote GitHub repository...', color: 't-purple', delay: 200 },
-        { text: '  Origin: https://github.com/JonesthemBones/Project-Gaia.git [branch: main]', color: 't-muted', delay: 150 },
+        { text: '  Connecting to the GitHub Releases API...', color: 't-purple', delay: 200 },
+        { text: '  Repository: JonesthemBones/Project-Gaia [stable releases]', color: 't-muted', delay: 150 },
         { text: '', delay: 50 },
-        { text: '  ✓ Contacting remote ref via git ls-remote...', color: 't-cyan', delay: 250 },
-        { text: '  [LOCAL HEAD]   9c600d4 (main branch)', color: 't-white', delay: 120 },
-        { text: '  [REMOTE HEAD]  9c600d4 (origin/main)', color: 't-cyan', delay: 120 },
+        { text: '  ✓ Querying /releases/latest...', color: 't-cyan', delay: 250 },
+        { text: '  Comparing installed version with the latest stable release...', color: 't-white', delay: 120 },
         { text: '', delay: 50 },
-        { text: '  ✓ Synchronization verified: Local repository is 100% up to date.', color: 't-green', delay: 150 },
-        { text: '  ✓ Zero commits behind. Working tree is clean.', color: 't-green', delay: 100 },
+        { text: '  ✓ Release metadata checked.', color: 't-green', delay: 150 },
       ]
     },
     {
       id: 'update',
-      label: '3. auto-pull',
-      command: 'gaia update --pull-remote --bust-cache',
+      label: '3. install-release',
+      command: 'gaia update',
       lines: [
-        { text: '  [1/4] Checking local working directory state...', color: 't-purple', delay: 150 },
-        { text: '  ✓ Preserving credentials vault and local state.', color: 't-cyan', delay: 120 },
-        { text: '  [2/4] Fetching latest refs from JonesthemBones/Project-Gaia...', color: 't-purple', delay: 200 },
-        { text: '  [3/4] Pulling origin/main fast-forward...', color: 't-purple', delay: 250 },
-        { text: '  ✓ Synchronized 14 files, 0 conflicts.', color: 't-green', delay: 120 },
-        { text: '  [4/4] Generating Brave/Chromium cache-bypass signature...', color: 't-purple', delay: 150 },
-        { text: '  ✓ Active Cache-Buster: v179121_9c600d4', color: 't-green', delay: 100 },
-        { text: '  ✨ Update verified. Auto-reloading client in 2s...', color: 't-highlight', delay: 200 },
+        { text: '  [1/4] Downloading the tagged GitHub source archive...', color: 't-purple', delay: 150 },
+        { text: '  ✓ Preserving credentials, local data, and virtual environment.', color: 't-cyan', delay: 120 },
+        { text: '  [2/4] Validating archive paths and release contents...', color: 't-purple', delay: 200 },
+        { text: '  [3/4] Installing release files with rollback protection...', color: 't-purple', delay: 250 },
+        { text: '  [4/4] Recording the installed release version.', color: 't-purple', delay: 150 },
+        { text: '  Restart Project Gaia to load updated Python code.', color: 't-highlight', delay: 200 },
       ]
     },
     {
@@ -160,7 +156,7 @@
     if (checkBtn) checkBtn.disabled = true;
     if (statusBadge && !silent) {
       statusBadge.className = 'updates-status-badge checking';
-      if (statusText) statusText.textContent = 'Checking GitHub...';
+      if (statusText)       statusText.textContent = 'Checking GitHub Releases...';
     }
 
     try {
@@ -172,9 +168,6 @@
       if (curVersion && data.version_name) {
         curVersion.textContent = data.version_name;
       }
-      if (curShort && data.short_commit) {
-        curShort.textContent = data.short_commit;
-      }
       if (curHash && data.local_commit) {
         curHash.href = `https://github.com/${data.remote_repo || 'JonesthemBones/Project-Gaia'}/commit/${data.local_commit}`;
       }
@@ -185,42 +178,49 @@
       if (statusBadge && statusText) {
         if (data.is_latest === true) {
           statusBadge.className = 'updates-status-badge up-to-date';
-          statusText.textContent = '● Up to Date (GitHub main synced)';
+          statusText.textContent = `● Up to Date (${data.latest_version || 'stable release'})`;
           if (dockBadge) {
             dockBadge.classList.remove('visible', 'pulse');
           }
         } else if (data.is_latest === false) {
           statusBadge.className = 'updates-status-badge update-available';
-          const count = data.commits_behind || 1;
-          statusText.textContent = `▲ Update Available (${count} commit${count > 1 ? 's' : ''} behind)`;
+          statusText.textContent = `▲ Release ${data.latest_version} Available`;
           if (dockBadge) {
             dockBadge.classList.add('visible', 'pulse');
           }
         } else {
           statusBadge.className = 'updates-status-badge checking';
-          statusText.textContent = data.remote_error ? 'Remote check offline' : 'Sync verified';
+          statusText.textContent = data.remote_error || 'Release status unavailable';
         }
       }
 
-      // Update dynamic scenario 2 (check-origin) with live SHA
+      if (curShort) {
+        curShort.textContent = data.latest_version ? `Latest: ${data.latest_version}` : 'Latest: unavailable';
+      }
+      if (curHash) {
+        curHash.href = data.latest_url || `https://github.com/${data.remote_repo || 'JonesthemBones/Project-Gaia'}/releases`;
+        curHash.title = 'View GitHub releases';
+      }
+
+      // Update the release-check transcript with live metadata.
       if (TERMINAL_TABS[1]) {
         TERMINAL_TABS[1].lines = [
-          { text: '  Connecting to remote GitHub repository...', color: 't-purple', delay: 150 },
-          { text: `  Origin: https://github.com/${data.remote_repo || 'JonesthemBones/Project-Gaia'}.git [${data.branch || 'main'}]`, color: 't-muted', delay: 120 },
+          { text: '  Connecting to the GitHub Releases API...', color: 't-purple', delay: 150 },
+          { text: `  Repository: ${data.remote_repo || 'JonesthemBones/Project-Gaia'} [stable releases]`, color: 't-muted', delay: 120 },
           { text: '', delay: 50 },
-          { text: '  ✓ Querying remote refs via git ls-remote...', color: 't-cyan', delay: 150 },
-          { text: `  [LOCAL HEAD]   ${data.short_commit || '9c600d4'} (${data.branch || 'main'})`, color: 't-white', delay: 100 },
-          { text: `  [REMOTE HEAD]  ${data.remote_short || data.short_commit || '9c600d4'} (origin/${data.branch || 'main'})`, color: 't-cyan', delay: 100 },
+          { text: '  ✓ Querying /releases/latest...', color: 't-cyan', delay: 150 },
+          { text: `  Installed version: ${data.current_version || 'unknown'}`, color: 't-white', delay: 100 },
+          { text: `  Latest stable release: ${data.latest_version || 'not available'}`, color: 't-cyan', delay: 100 },
           { text: '', delay: 50 },
           data.is_latest === true
-            ? { text: '  ✓ Synchronization verified: Local repository is 100% up to date.', color: 't-green', delay: 120 }
-            : { text: `  ▲ Update available: Local branch is ${data.commits_behind || 1} commit(s) behind origin.`, color: 't-yellow', delay: 120 },
-          { text: `  ✓ Latest commit: "${data.commit_message || 'Active release'}"`, color: 't-dim', delay: 100 },
+            ? { text: '  ✓ Installed version matches the latest stable release.', color: 't-green', delay: 120 }
+            : data.release_available
+              ? { text: `  ▲ Update available: install release ${data.latest_version}.`, color: 't-yellow', delay: 120 }
+              : { text: `  [!] ${data.remote_error || 'No stable release is available.'}`, color: 't-red', delay: 120 },
         ];
       }
 
-      // Render raw commits if container exists
-      renderRawCommits(data.recent_commits);
+      renderReleaseNotes(data);
 
     } catch (err) {
       console.warn('Version check error:', err);
@@ -233,25 +233,31 @@
     }
   }
 
-  function renderRawCommits(commits) {
+  function renderReleaseNotes(data) {
     const listEl = document.getElementById('skiper-raw-commits-list');
-    if (!listEl || !Array.isArray(commits) || commits.length === 0) return;
+    if (!listEl) return;
 
-    listEl.innerHTML = '';
-    commits.forEach(c => {
-      const row = document.createElement('div');
-      row.className = 'skiper-commit-row';
-      row.innerHTML = `
-        <div class="skiper-commit-left">
-          <span class="skiper-commit-hash">${c.short || c.hash.slice(0, 7)}</span>
-          <span class="skiper-commit-msg" title="${c.message}">${c.message}</span>
-        </div>
-        <div class="skiper-commit-meta">
-          <span>${c.author || 'JonesthemBones'}</span> · <span>${(c.date || '').split(' ')[0]}</span>
-        </div>
-      `;
-      listEl.appendChild(row);
-    });
+    listEl.replaceChildren();
+    const releaseLine = document.createElement('div');
+    releaseLine.className = 'skiper-commit-row';
+    const releaseText = document.createElement('span');
+    releaseText.className = 'skiper-commit-msg';
+    releaseText.textContent = data.release_name || data.latest_version || data.remote_error || 'No published release is available.';
+    releaseLine.appendChild(releaseText);
+    if (data.published_at) {
+      const date = document.createElement('span');
+      date.className = 'skiper-commit-meta';
+      date.textContent = new Date(data.published_at).toLocaleDateString();
+      releaseLine.appendChild(date);
+    }
+    listEl.appendChild(releaseLine);
+
+    if (data.release_notes) {
+      const notes = document.createElement('pre');
+      notes.className = 'skiper-release-notes';
+      notes.textContent = data.release_notes;
+      listEl.appendChild(notes);
+    }
   }
 
   async function runAppUpdate() {
@@ -269,11 +275,11 @@
 
     // Switch terminal to 'update' tab and start preliminary animation
     const liveLines = [
-      { text: '  Initiating automated repository synchronization...', color: 't-purple', delay: 150 },
-      { text: '  Connecting to https://github.com/JonesthemBones/Project-Gaia.git...', color: 't-muted', delay: 120 },
-      { text: '  Executing git fetch & safe fast-forward pull...', color: 't-cyan', delay: 150 }
+      { text: '  Checking the latest published GitHub release...', color: 't-purple', delay: 150 },
+      { text: '  Downloading and validating the release source archive...', color: 't-muted', delay: 120 },
+      { text: '  Preserving local credentials, data, and runtime files...', color: 't-cyan', delay: 150 }
     ];
-    playTerminalScenario(2, 'gaia update --pull-remote --bust-cache', liveLines);
+    playTerminalScenario(2, 'gaia update', liveLines);
 
     try {
       const resp = await fetch('/api/system/update', {
@@ -296,19 +302,22 @@
 
       if (res.ok) {
         outLines.push({ text: '', delay: 50 });
-        outLines.push({ text: '  ✨ SUCCESS: Project Gaia files updated cleanly!', color: 't-green', delay: 150 });
-        outLines.push({ text: `  ⚡ Active Cache-Buster: ${res.cache_token || 'v_fresh'}`, color: 't-yellow', delay: 120 });
-        outLines.push({ text: '  🔄 Purging Brave/Chromium bytecode cache and reloading in 2 seconds...', color: 't-highlight', delay: 200 });
+        outLines.push({ text: `  ✨ SUCCESS: Installed GitHub release ${res.version}.`, color: 't-green', delay: 150 });
+        if (res.restart_required) {
+          outLines.push({ text: '  Restart Project Gaia to load updated Python code.', color: 't-highlight', delay: 200 });
+        } else {
+          outLines.push({ text: '  Project Gaia is already up to date.', color: 't-green', delay: 120 });
+        }
 
-        playTerminalScenario(2, 'gaia update --pull-remote --bust-cache', outLines);
-
-        // Trigger cache-busted reload after 2.2 seconds
-        setTimeout(() => {
-          forceCacheBustReload();
-        }, 2200);
+        playTerminalScenario(2, 'gaia update', outLines);
+        if (updateBtn) {
+          updateBtn.disabled = false;
+          updateBtn.innerHTML = 'Update App';
+        }
+        state.isUpdating = false;
       } else {
-        outLines.push({ text: `  [!] Update error: ${res.error || 'Pull failed'}`, color: 't-red', delay: 100 });
-        playTerminalScenario(2, 'gaia update --pull-remote --bust-cache', outLines);
+        outLines.push({ text: `  [!] Update error: ${res.error || 'Release installation failed'}`, color: 't-red', delay: 100 });
+        playTerminalScenario(2, 'gaia update', outLines);
         if (updateBtn) {
           updateBtn.disabled = false;
           updateBtn.innerHTML = `
@@ -323,7 +332,7 @@
       const errLines = [
         { text: '  [!] Network error contacting update engine: ' + err.message, color: 't-red', delay: 100 }
       ];
-      playTerminalScenario(2, 'gaia update --pull-remote --bust-cache', errLines);
+      playTerminalScenario(2, 'gaia update', errLines);
       if (updateBtn) {
         updateBtn.disabled = false;
         updateBtn.innerHTML = `

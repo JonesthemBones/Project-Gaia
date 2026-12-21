@@ -8,6 +8,7 @@ The API listens on `http://127.0.0.1:5000` by default.
 
 - OpenAI-compatible chat completions and model-list endpoints
 - Provider and account management through the web control panel
+- Add an OpenAI-compatible custom provider with encrypted API-key storage and model discovery
 - Google account sign-in and browser-cookie import for supported providers
 - Encrypted local credential storage
 - Optional HTTPS tunnel for connecting from another device
@@ -19,7 +20,7 @@ Available models and provider features depend on the current Gaia configuration 
 
 - Python 3.10 or newer
 - An internet connection for dependency installation and provider access
-- Git is optional for installation, but required for the built-in repository updater
+- Git is optional; the updater uses published GitHub releases
 
 ## Install and start
 
@@ -110,6 +111,10 @@ start.bat status
 
 Credentials and application data are stored locally. Back up the Gaia data directory before reinstalling or moving the application.
 
+### Custom OpenAI-compatible provider
+
+In the playground, open the settings control and choose **Custom Provider**. Enter the provider name and API base URL (for example, `https://api.example.com/v1`), then save. Enter an API key if the endpoint requires one; Gaia encrypts it in its local credential database. Use **Fetch Models** to load IDs from the provider's `/models` endpoint, or enter model IDs manually, then save again. The resulting models appear under **Custom** in the model picker and are routed to that provider's `/chat/completions` endpoint.
+
 ## Access from another device
 
 Gaia listens on the local machine by default. To access it remotely, start the optional tunnel from the control panel or run:
@@ -122,9 +127,9 @@ Use the generated HTTPS address as the API base URL, appending `/v1` as needed. 
 
 ## Updates
 
-The built-in updater uses Git to fetch the latest code from the repository's `main` branch. It is available for Git checkouts; a downloaded source ZIP does not contain the Git metadata required by the updater. For a ZIP installation, download and install a newer ZIP manually, preserving your local data and credentials.
+The updater checks the GitHub Releases API and installs the latest published stable release from its source archive. It works for both Git checkouts and downloaded ZIP installations; Git is not required. Gaia checks for a release at startup and updates automatically when a newer release is available. Use `--no-update` to skip the startup check.
 
-Update a Git checkout with:
+Check for and install a release manually with:
 
 ```bash
 ./start.sh update
@@ -136,7 +141,7 @@ On Windows:
 start.bat update
 ```
 
-Windows also checks for repository updates when starting the application, if Git is installed and the project directory is a Git checkout.
+The updater preserves local databases, credentials, virtual environments, and local binaries. Restart Gaia after an update to load the updated Python code. A release must be published before the updater can install it.
 
 ## Troubleshooting
 
@@ -144,7 +149,7 @@ Windows also checks for repository updates when starting the application, if Git
 - **The service cannot start because the port is busy:** Stop the other process using port `5000`, then run `./start.sh restart` or `start.bat restart`.
 - **A model is unavailable:** Check the model list in the control panel or query `GET /v1/models`, and verify that the required provider account is connected.
 - **A remote client cannot connect:** Confirm that the tunnel or network access is configured, use the correct base URL, and provide the gateway key.
-- **An update does not work:** The built-in updater requires a Git checkout and a working connection to the repository.
+- **An update does not work:** Check your connection to GitHub and confirm that the repository has a published stable release.
 
 ## Handy commands
 
@@ -156,7 +161,7 @@ Windows also checks for repository updates when starting the application, if Git
 | Start tunnel | `./start.sh tunnel start` | `start.bat tunnel start` |
 | Stop tunnel | `./start.sh tunnel stop` | `start.bat tunnel stop` |
 | Restart Gaia | `./start.sh restart` | `start.bat restart` |
-| Update a Git checkout | `./start.sh update` | `start.bat update` |
+| Update from the latest GitHub release | `./start.sh update` | `start.bat update` |
 
 ## License
 

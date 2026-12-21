@@ -15,6 +15,7 @@ from typing import Any, AsyncIterator, Dict, List, Optional
 from .gemini import stream_gemini_chat
 from .glm import stream_glm_chat
 from .antigravity import stream_antigravity_chat
+from .custom import stream_custom_chat
 
 
 try:
@@ -39,6 +40,15 @@ async def stream_chat(
     - Google Antigravity & Gemini requests run through their respective engines.
     """
     pid = (provider_id or "").lower().strip()
+
+    if pid == "custom":
+        endpoint = kwargs.pop("custom_endpoint")
+        api_key = kwargs.pop("custom_api_key", "")
+        async for chunk in stream_custom_chat(
+            model, messages, endpoint=endpoint, api_key=api_key, stream=stream, **kwargs
+        ):
+            yield chunk
+        return
 
     # 1. Zhipu AI GLM (Authentic Webscraper with internal 429 session auto-healer)
     if pid in ("glm", "zhipu", "chatglm"):

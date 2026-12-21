@@ -25,6 +25,7 @@ if str(SCRIPT_DIR) not in sys.path:
 import db
 import providers
 import security
+import updater
 
 
 # ==============================================================================
@@ -771,57 +772,33 @@ def cmd_claudecode(args):
 
 
 def cmd_update(args):
-    """Check for and pull latest updates from git repository."""
-    import subprocess
-    print_header("Project Gaia Repository Auto-Updater")
-    root_dir = SCRIPT_DIR.parent
-    if not (root_dir / ".git").exists():
-        print("  [!] Not a git repository directory. Auto-updater unavailable.")
-        return
-
-    print("  [*] Checking remote repository for latest commits...")
+    """Check GitHub Releases and optionally install the latest stable release."""
+    automatic = getattr(args, "automatic", False)
+    check_only = getattr(args, "check", False)
+    if not automatic:
+        print_header("Project Gaia GitHub Releases Updater")
     try:
-        subprocess.run(["git", "fetch", "--quiet", "origin", "main"], cwd=root_dir, check=False, timeout=15)
-        # Ensure local branch is main and tracks origin/main
-        try:
-            cur_branch = subprocess.check_output(["git", "branch", "--show-current"], cwd=root_dir, text=True).strip()
-            if cur_branch != "main":
-                subprocess.run(["git", "checkout", "-B", "main", "origin/main"], cwd=root_dir, capture_output=True)
-            subprocess.run(["git", "branch", "--set-upstream-to=origin/main", "main"], cwd=root_dir, capture_output=True)
-        except Exception:
-            pass
-        local_rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root_dir, text=True).strip()
-        try:
-            remote_rev = subprocess.check_output(["git", "rev-parse", "FETCH_HEAD"], cwd=root_dir, text=True).strip()
-        except Exception:
-            try:
-                remote_rev = subprocess.check_output(["git", "rev-parse", "origin/main"], cwd=root_dir, text=True).strip()
-            except Exception:
-                remote_rev = subprocess.check_output(["git", "rev-parse", "@{u}"], cwd=root_dir, text=True).strip()
-
-        if local_rev == remote_rev:
-            print(f"  [✓] Project Gaia is already up to date! (commit {local_rev[:8]})")
+        release = updater.fetch_latest_release()
+        current_version = updater.get_current_version()
+        if updater.versions_match(current_version, release["tag_name"]):
+            if not automatic:
+                print(f"  [✓] Project Gaia is already on stable release {release['tag_name']}.")
             return
 
-        print(f"  [🔄] Updating from {local_rev[:8]} -> {remote_rev[:8]}...")
-        res = subprocess.run(["git", "pull", "--ff-only", "origin", "main"], cwd=root_dir, text=True, capture_output=True)
-        if res.returncode == 0:
-            print("  [✨] Project Gaia successfully updated to the latest version!")
-        else:
-            res = subprocess.run(["git", "pull", "origin", "main"], cwd=root_dir, text=True, capture_output=True)
-            if res.returncode == 0:
-                print("  [✨] Project Gaia successfully updated!")
-            else:
-                # Stash uncommitted changes and retry clean pull
-                subprocess.run(["git", "stash", "-q"], cwd=root_dir, capture_output=True)
-                retry = subprocess.run(["git", "pull", "origin", "main"], cwd=root_dir, text=True, capture_output=True)
-                subprocess.run(["git", "stash", "pop", "-q"], cwd=root_dir, capture_output=True)
-                if retry.returncode == 0:
-                    print("  [✨] Project Gaia successfully updated to the latest version!")
-                else:
-                    print(f"  [!] Git pull failed: {retry.stderr.strip() or res.stderr.strip()}")
-    except Exception as e:
-        print(f"  [!] Auto-update error: {e}")
+        if check_only:
+            print(f"  [*] Stable release {release['tag_name']} is available (installed: {current_version}).")
+            return
+
+        print(f"  [*] Installing stable release {release['tag_name']}...")
+        result = updater.install_latest_release(release)
+        if result["updated"]:
+            print(f"  [✓] Installed {result['files_updated']} files from release {result['version']}.")
+            print("  [!] Restart Project Gaia to load updated Python code.")
+    except updater.UpdateError as exc:
+        if automatic and str(exc).startswith("No published stable GitHub release"):
+            print("  [*] No published stable GitHub release is available; skipping auto-update.")
+            return
+        print(f"  [!] Update check failed: {exc}")
 
 
 def cmd_login(args):
@@ -876,7 +853,7 @@ def cmd_restart(args):
 
 
 def cmd_autofetch(args):
-    """Auto-discover tokens from local browsers (gemini, mimo, janitor, or antigravity)."""
+    """Auto-discover tokens from local browser or IDE sessions (gemini, mimo, or antigravity)."""
     target = (args.target or "gemini").lower().strip()
     print_header(f"AUTO-FETCH BROWSER TOKENS ({target.upper()})")
 
@@ -918,19 +895,6 @@ def cmd_autofetch(args):
             print(f"  [TIP] Log into https://aistudio.xiaomimimo.com in Chrome, Brave, Edge, or Firefox, then re-run:")
             print(f"    ./singular autofetch mimo")
 
-    elif target in ("janitor", "janitorai"):
-        try:
-            from janitor import auto_fetch_janitor_token
-        except ImportError:
-            from gaia.janitor import auto_fetch_janitor_token
-        print("  [*] Scanning browser cookies for JanitorAI auth tokens...")
-        res = auto_fetch_janitor_token()
-        if res.get("ok"):
-            print(f"  [✓] Successfully detected Janitor token from {res.get('browser')}!")
-            print(f"  [✓] Token: {res.get('token')[:16]}...")
-        else:
-            print(f"  [-] {res.get('detail', 'No token found.')}")
-
     elif target in ("antigravity", "agy"):
         try:
             from engines import antigravity
@@ -951,7 +915,7 @@ def cmd_autofetch(args):
         else:
             print("  [-] No local Antigravity credentials found.")
     else:
-        print(f"  [-] Unknown autofetch target '{target}'. Supported: mimo, janitor, antigravity")
+        print(f"  [-] Unknown autofetch target '{target}'. Supported: gemini, mimo, antigravity")
 
 
 
@@ -1013,7 +977,7 @@ def main():
     p_audit.add_argument("--prompt", default="Compute 17 * 19 and return only the integer.", help="Single deterministic probe prompt")
     p_audit.add_argument("-p", "--port", type=int, default=5000, help="Gateway port (default: 5000)")
 
-    # bench (SillyTavern preset test suite)
+    # bench (chat preset test suite)
     p_bench = subparsers.add_parser("bench", help="Run the test bench against a preset through the running gateway")
     p_bench.add_argument("--preset", help="Name of the preset to test (or use --list)")
     p_bench.add_argument("-m", "--model", help="Model to run the tests with")
@@ -1053,12 +1017,16 @@ def main():
     p_login.add_argument("provider", nargs="?", default="antigravity", help="Provider to login (default: antigravity)")
 
     # autofetch
-    p_autofetch = subparsers.add_parser("autofetch", help="Auto-discover tokens from local browsers (gemini, mimo, janitor, antigravity)")
-    p_autofetch.add_argument("target", nargs="?", default="gemini", help="Target: gemini, mimo, janitor, or antigravity (default: gemini)")
+    p_autofetch = subparsers.add_parser("autofetch", help="Auto-discover tokens from local browsers or IDE sessions (gemini, mimo, antigravity)")
+    p_autofetch.add_argument("target", nargs="?", default="gemini", help="Target: gemini, mimo, or antigravity (default: gemini)")
 
     # update / upgrade
-    subparsers.add_parser("update", help="Check and pull latest updates from repository")
-    subparsers.add_parser("upgrade", help="Alias for update")
+    p_update = subparsers.add_parser("update", help="Check for and install the latest GitHub release")
+    p_update.add_argument("--check", action="store_true", help="Check for a newer release without installing it")
+    p_update.add_argument("--automatic", action="store_true", help=argparse.SUPPRESS)
+    p_upgrade = subparsers.add_parser("upgrade", help="Alias for update")
+    p_upgrade.add_argument("--check", action="store_true", help="Check for a newer release without installing it")
+    p_upgrade.add_argument("--automatic", action="store_true", help=argparse.SUPPRESS)
 
     # restart
     subparsers.add_parser("restart", help="Restart Project Gaia gateway (clears port 5000)")

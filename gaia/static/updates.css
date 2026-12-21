@@ -63,12 +63,11 @@
     var(--stripe-color) 16%
   );
   --rainbow: repeating-linear-gradient(
-    100deg, 
-    #60a5fa 10%, 
-    #e879f9 15%, 
-    #60a5fa 20%, 
-    #5eead4 25%, 
-    #60a5fa 30%
+    100deg,
+    #8de5c1 10%,
+    #46b7a0 18%,
+    #5688c9 26%,
+    #8de5c1 34%
   );
   background-image: var(--stripes), var(--rainbow);
   background-size: 300%, 200%;
@@ -219,9 +218,9 @@
 }
 
 .updates-status-badge.up-to-date {
-  background: rgba(34, 197, 94, 0.1);
-  border: 1px solid rgba(34, 197, 94, 0.3);
-  color: #4ade80;
+  background: var(--color-success-bg, rgba(98, 200, 166, 0.12));
+  border: 1px solid var(--color-success-border, rgba(98, 200, 166, 0.28));
+  color: var(--color-success, #62c8a6);
 }
 
 .updates-status-badge.update-available {
@@ -231,9 +230,9 @@
 }
 
 .updates-status-badge.checking {
-  background: rgba(59, 130, 246, 0.1);
-  border: 1px solid rgba(59, 130, 246, 0.25);
-  color: #60a5fa;
+  background: var(--color-info-bg, rgba(86, 136, 201, 0.12));
+  border: 1px solid var(--color-info-border, rgba(86, 136, 201, 0.28));
+  color: var(--color-info, #5688c9);
 }
 
 .status-pulse-dot {
@@ -278,16 +277,16 @@
 }
 
 .btn-update-action.primary {
-  background: #d97757;
-  color: #ffffff;
+  background: #62c8a6;
+  color: #000000;
   border-color: rgba(255, 255, 255, 0.15);
-  box-shadow: 0 2px 10px rgba(217, 119, 87, 0.3);
+  box-shadow: 0 2px 10px rgba(98, 200, 166, 0.3);
 }
 
 .btn-update-action.primary:hover {
-  background: #e08365;
+  background: var(--brand-hover, #83dfc0);
   transform: translateY(-1px);
-  box-shadow: 0 4px 16px rgba(217, 119, 87, 0.45);
+  box-shadow: 0 4px 16px rgba(98, 200, 166, 0.45);
 }
 
 .btn-update-action.primary:active {
@@ -393,8 +392,8 @@
 }
 
 .terminal-tab-btn.active {
-  background: rgba(217, 119, 87, 0.18);
-  color: #d97757;
+  background: rgba(98, 200, 166, 0.18);
+  color: #62c8a6;
   font-weight: 600;
 }
 
@@ -422,7 +421,7 @@
 }
 
 .terminal-prompt-badge {
-  color: #d97757;
+  color: #62c8a6;
   font-weight: 700;
   user-select: none;
 }
@@ -433,7 +432,7 @@
 
 .terminal-cursor {
   display: inline-block;
-  color: #d97757;
+  color: #62c8a6;
   margin-left: 2px;
   font-weight: 700;
   animation: terminalCaretBlink 0.85s infinite;
@@ -470,7 +469,7 @@
 .t-muted { color: #71717a; }
 .t-dim { color: #52525b; }
 .t-white { color: #ffffff; font-weight: 600; }
-.t-highlight { color: #d97757; font-weight: 600; }
+.t-highlight { color: #62c8a6; font-weight: 600; }
 
 .terminal-footer-bar {
   display: flex;
@@ -555,7 +554,7 @@
   top: 12px;
   bottom: 24px;
   width: 2px;
-  background: linear-gradient(180deg, #d97757 0%, rgba(217, 119, 87, 0.3) 70%, rgba(255, 255, 255, 0.06) 100%);
+  background: linear-gradient(180deg, #62c8a6 0%, rgba(98, 200, 166, 0.3) 70%, rgba(255, 255, 255, 0.06) 100%);
   border-radius: 2px;
 }
 
@@ -576,8 +575,8 @@
   height: 16px;
   border-radius: 50%;
   background: #000000;
-  border: 2px solid #d97757;
-  box-shadow: 0 0 12px rgba(217, 119, 87, 0.7);
+  border: 2px solid #62c8a6;
+  box-shadow: 0 0 12px rgba(98, 200, 166, 0.7);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -588,7 +587,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #d97757;
+  background: #62c8a6;
 }
 
 .skiper-milestone.latest .skiper-node {
@@ -614,9 +613,9 @@
 }
 
 .skiper-card:hover {
-  border-color: rgba(217, 119, 87, 0.3);
+  border-color: rgba(98, 200, 166, 0.3);
   transform: translateY(-2px);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(217, 119, 87, 0.15);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(98, 200, 166, 0.15);
 }
 
 .skiper-card-top {
@@ -640,9 +639,9 @@
   font-weight: 700;
   padding: 4px 10px;
   border-radius: 6px;
-  background: rgba(217, 119, 87, 0.15);
-  border: 1px solid rgba(217, 119, 87, 0.35);
-  color: #d97757;
+  background: rgba(98, 200, 166, 0.15);
+  border: 1px solid rgba(98, 200, 166, 0.35);
+  color: #62c8a6;
 }
 
 .skiper-status-pill {
@@ -655,15 +654,15 @@
 }
 
 .skiper-status-pill.latest {
-  background: rgba(34, 197, 94, 0.15);
-  border: 1px solid rgba(34, 197, 94, 0.35);
-  color: #4ade80;
+  background: var(--color-success-bg, rgba(98, 200, 166, 0.12));
+  border: 1px solid var(--color-success-border, rgba(98, 200, 166, 0.28));
+  color: var(--color-success, #62c8a6);
 }
 
 .skiper-status-pill.stable {
-  background: rgba(59, 130, 246, 0.12);
-  border: 1px solid rgba(59, 130, 246, 0.3);
-  color: #60a5fa;
+  background: var(--color-info-bg, rgba(86, 136, 201, 0.12));
+  border: 1px solid var(--color-info-border, rgba(86, 136, 201, 0.28));
+  color: var(--color-info, #5688c9);
 }
 
 .skiper-date-tag {
@@ -715,9 +714,9 @@
 }
 
 .skiper-feature-tag.feat {
-  background: rgba(217, 119, 87, 0.12);
-  border-color: rgba(217, 119, 87, 0.28);
-  color: #d97757;
+  background: rgba(98, 200, 166, 0.12);
+  border-color: rgba(98, 200, 166, 0.28);
+  color: #62c8a6;
 }
 
 .skiper-feature-tag.ui {
@@ -764,7 +763,7 @@
 }
 
 .skiper-commit-link:hover {
-  color: #d97757;
+  color: #62c8a6;
 }
 
 /* Raw Git Commits Accordion */
@@ -837,9 +836,9 @@
 
 .skiper-commit-hash {
   font-family: var(--font-mono, monospace);
-  color: #d97757;
+  color: #62c8a6;
   font-size: 11px;
-  background: rgba(217, 119, 87, 0.1);
+  background: rgba(98, 200, 166, 0.1);
   padding: 2px 6px;
   border-radius: 4px;
   flex-shrink: 0;

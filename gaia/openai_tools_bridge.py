@@ -7,7 +7,7 @@ via models that do not natively support OpenAI function calling.
 
 CRITICAL INVARIANT:
 If incoming request has no `tools` or `functions`, this module is a NO-OP.
-RP (roleplay), SillyTavern, Janitor, and regular chats remain 100% untouched.
+Roleplay, hosted chat, and regular chats remain 100% untouched.
 """
 
 import json

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-The JanitorAI userscript
-========================
+The Gaia browser-chat userscript
+================================
 `build(base_url)` returns the finished userscript: the metadata header, the markdown parser and the HTML
 sanitizer (both vendored in static/vendor/, wrapped so they stay private to the script), and the
 script itself (static/userscript/gaia-regex.src.js). One file, nothing loaded from outside, so a
@@ -20,7 +20,7 @@ PURIFY = STATIC / "vendor" / "purify.min.js"
 SCRIPT_PATH = "/userscripts/gaia-regex.user.js"
 VERSION = "1.0.1"
 
-MATCHES = ("*://janitorai.com/*", "*://*.janitorai.com/*", "*://janitor.ai/*", "*://*.janitor.ai/*")
+MATCHES = ("*://localhost/*", "*://127.0.0.1/*")
 CONNECTS = (
     "localhost", "127.0.0.1",
     "ngrok-free.app", "*.ngrok-free.app",
@@ -36,10 +36,10 @@ def header(base_url: str) -> str:
     url = f"{base_url.rstrip('/')}{SCRIPT_PATH}"
     lines = [
         "// ==UserScript==",
-        "// @name         Project Gaia: JanitorAI regex display",
+        "// @name         Project Gaia: browser chat regex display",
         "// @namespace    gaia",
         f"// @version      {VERSION}",
-        "// @description  Restyles JanitorAI replies with the display regex scripts of your Project Gaia preset.",
+        "// @description  Restyles compatible chat replies with the display regex scripts of your Project Gaia preset.",
         *[f"// @match        {m}" for m in MATCHES],
         "// @run-at       document-idle",
         "// @noframes",
