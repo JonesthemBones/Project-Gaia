@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="logo.svg" alt="" width="76" align="middle" />
+  <img src="logo.svg" alt="" width="76" align="absmiddle" />
   &nbsp;Project Gaia
 </h1>
 
