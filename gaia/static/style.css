@@ -3150,7 +3150,7 @@ body[data-active-tab="models"] .panel-viewport {
   top: 0;
   left: 0;
   right: 0;
-  z-index: 40;
+  z-index: 60;
   pointer-events: auto;
 }
 
