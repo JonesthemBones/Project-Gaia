@@ -13,6 +13,13 @@ const state = {
   cookiesData: {},
   selectedModel: localStorage.getItem('gaia_selected_model') || 'gemini-3.8-flash',
   chatMessages: [],
+  chatList: [],
+  currentChatId: null,
+  currentChatMessageCount: 0,
+  chatShowArchived: false,
+  chatSearchQuery: '',
+  chatListRequestId: 0,
+  chatSessionsReady: null,
   isStreaming: false,
   playgroundModality: 'all',
   selectedAspectRatio: '1:1',
@@ -1368,7 +1375,7 @@ function switchTab(tabId, updateHash = true) {
       sub: '',
     },
     playground: {
-      h: 'Playground',
+      h: 'Chats',
       sub: '',
     },
     tunnel: {
@@ -2099,7 +2106,7 @@ function renderGroupedModelCard(group, query = '') {
 
       <div class="model-card-footer">
         <button class="btn btn-secondary btn-sm btn-test-model" id="btn-test-${cardId}" onclick="selectAndTestModel(${escapeHtml(JSON.stringify(activeModel.id))})">
-          <span>Test in Playground</span>
+          <span>Test in Chats</span>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
             <path d="M5 12h14M12 5l7 7-7 7"/>
           </svg>
@@ -5933,6 +5940,432 @@ function initPlaygroundLightLines() {
   // Background effect removed per design preference & performance
 }
 
+async function chatApi(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+  });
+  let data = {};
+  try {
+    data = await response.json();
+  } catch (error) {
+    if (response.ok) throw new Error('The chat service returned an invalid response');
+  }
+  if (!response.ok) {
+    throw new Error(data.detail || data.error || `Chat request failed (HTTP ${response.status})`);
+  }
+  return data;
+}
+
+function renderChatList() {
+  const list = document.getElementById('chat-history-list');
+  if (!list) return;
+  list.replaceChildren();
+  if (!state.chatList.length) {
+    const empty = document.createElement('div');
+    empty.className = 'chat-history-empty';
+    empty.textContent = state.chatSearchQuery
+      ? 'No chats match your search.'
+      : state.chatShowArchived
+        ? 'No archived chats.'
+        : 'Your conversations will appear here.';
+    list.appendChild(empty);
+    return;
+  }
+
+  state.chatList.forEach((chat) => {
+    const title = chat.title || 'New chat';
+    const row = document.createElement('div');
+    row.className = `chat-history-row${chat.id === state.currentChatId ? ' active' : ''}${chat.archived ? ' is-archived' : ''}`;
+
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'chat-history-item';
+    item.dataset.chatId = chat.id;
+    item.setAttribute('aria-current', chat.id === state.currentChatId ? 'true' : 'false');
+    item.title = title;
+    const itemTitle = document.createElement('span');
+    itemTitle.className = 'chat-history-item-title';
+    itemTitle.textContent = title;
+    const metadata = document.createElement('span');
+    metadata.className = 'chat-history-item-count';
+    const messageCount = Number(chat.message_count) || 0;
+    metadata.textContent = `${chat.pinned ? 'Pinned · ' : ''}${chat.archived ? 'Archived · ' : ''}${messageCount} ${messageCount === 1 ? 'message' : 'messages'}`;
+    item.append(itemTitle, metadata);
+    row.appendChild(item);
+
+    const actions = document.createElement('details');
+    actions.className = 'chat-history-actions';
+    const summary = document.createElement('summary');
+    summary.setAttribute('aria-label', `Actions for ${title}`);
+    summary.title = `Actions for ${title}`;
+    summary.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"></circle><circle cx="12" cy="12" r="1.7"></circle><circle cx="19" cy="12" r="1.7"></circle></svg>';
+    actions.appendChild(summary);
+
+    const menu = document.createElement('div');
+    menu.className = 'chat-history-action-menu';
+    [
+      { action: 'pin', label: chat.pinned ? 'Unpin' : 'Pin to top' },
+      { action: 'rename', label: 'Rename' },
+      { action: 'archive', label: chat.archived ? 'Unarchive' : 'Archive' },
+      { action: 'delete', label: 'Delete', danger: true },
+    ].forEach(({ action, label, danger }) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.chatAction = action;
+      button.dataset.chatId = chat.id;
+      button.textContent = label;
+      if (danger) button.className = 'is-danger';
+      menu.appendChild(button);
+    });
+    actions.appendChild(menu);
+    row.appendChild(actions);
+    list.appendChild(row);
+  });
+}
+
+async function refreshChatList() {
+  const requestId = ++state.chatListRequestId;
+  const params = new URLSearchParams({ archived: state.chatShowArchived ? 'only' : 'exclude' });
+  if (state.chatSearchQuery.trim()) params.set('q', state.chatSearchQuery.trim());
+  const data = await chatApi(`/api/chats?${params.toString()}`);
+  if (requestId !== state.chatListRequestId) return state.chatList;
+  state.chatList = Array.isArray(data.chats) ? data.chats : [];
+  renderChatList();
+  return state.chatList;
+}
+
+async function deleteChatHistory(chat) {
+  if (state.isStreaming) {
+    showToast('Wait for the current reply to finish before deleting a chat.', 'warning');
+    return;
+  }
+  const title = chat.title || 'New chat';
+  if (!window.confirm(`Permanently delete "${title}"? This cannot be undone. Archive it instead if you might want to keep it.`)) {
+    return;
+  }
+  const isCurrentChat = chat.id === state.currentChatId;
+  if (isCurrentChat && state.chatMessages.length > state.currentChatMessageCount) {
+    await persistChatMessages(
+      state.currentChatMessageCount,
+      state.chatMessages.slice(state.currentChatMessageCount),
+    );
+  }
+  await chatApi(`/api/chats/${encodeURIComponent(chat.id)}`, { method: 'DELETE' });
+
+  state.chatList = state.chatList.filter((item) => item.id !== chat.id);
+  if (isCurrentChat) {
+    state.currentChatId = null;
+    state.currentChatMessageCount = 0;
+    state.chatMessages = [];
+    localStorage.removeItem('gaia_current_chat_id');
+    renderStoredChat([]);
+  }
+  renderChatList();
+  let followUpError = null;
+  try {
+    await refreshChatList();
+  } catch (error) {
+    followUpError = `history could not refresh: ${error.message}`;
+  }
+
+  if (isCurrentChat) {
+    try {
+      const remaining = await chatApi('/api/chats?archived=include');
+      const nextChat = remaining.chats?.[0];
+      if (nextChat) {
+        await loadChatSession(nextChat.id);
+      } else {
+        await createNewChat();
+        if (!state.currentChatId) throw new Error('No replacement chat was selected.');
+      }
+    } catch (error) {
+      followUpError = `no replacement chat could be opened: ${error.message}`;
+    }
+    const panel = document.getElementById('chat-history-panel');
+    const toggle = document.getElementById('btn-toggle-chat-history');
+    if (panel) panel.hidden = false;
+    toggle?.setAttribute('aria-expanded', 'true');
+  }
+  if (followUpError) {
+    showToast(`Chat permanently deleted, but ${followUpError}`, 'error');
+  } else {
+    showToast('Chat permanently deleted.', 'success');
+  }
+}
+
+async function handleChatHistoryAction(button) {
+  const chat = state.chatList.find((item) => item.id === button.dataset.chatId);
+  if (!chat) {
+    showToast('That chat is no longer in this list. Refreshing history.', 'warning');
+    await refreshChatList();
+    return;
+  }
+  const action = button.dataset.chatAction;
+  if (action === 'delete') {
+    await deleteChatHistory(chat);
+    return;
+  }
+  if (action === 'rename') {
+    const proposed = window.prompt('Rename chat', chat.title || 'New chat');
+    if (proposed === null) return;
+    const title = proposed.trim();
+    if (!title) {
+      showToast('Chat names cannot be empty.', 'warning');
+      return;
+    }
+    await chatApi(`/api/chats/${encodeURIComponent(chat.id)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ title }),
+    });
+    showToast('Chat renamed', 'success');
+  } else if (action === 'pin' || action === 'archive') {
+    const changes = action === 'pin'
+      ? { pinned: !chat.pinned }
+      : { archived: !chat.archived };
+    await chatApi(`/api/chats/${encodeURIComponent(chat.id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(changes),
+    });
+    showToast(
+      action === 'pin'
+        ? (changes.pinned ? 'Chat pinned to the top' : 'Chat unpinned')
+        : (changes.archived ? 'Chat archived' : 'Chat restored from archive'),
+      'success',
+    );
+  }
+  await refreshChatList();
+}
+
+function setChatWorkspaceHasMessages(hasMessages) {
+  const workspace = document.getElementById('playground-workspace');
+  workspace?.classList.toggle('has-messages', hasMessages);
+  document.body.classList.toggle('dock-vertical', hasMessages);
+  window.GaiaGlassDock?.updateDockMode?.(hasMessages);
+  document.getElementById('playground-hero')?.classList.toggle('hidden', hasMessages);
+}
+
+function renderStoredChat(messages) {
+  const history = document.getElementById('chat-history');
+  const thread = history?.querySelector('.chat-thread-container');
+  if (!history || !thread) return;
+  thread.replaceChildren();
+  state.artifacts = {};
+  state.activeArtifactId = null;
+  closeArtifactWorkbench();
+
+  messages.forEach((message, index) => {
+    const timestamp = message.created_at ? new Date(message.created_at) : new Date();
+    if (message.role === 'user') {
+      const userElement = document.createElement('div');
+      userElement.className = 'chat-msg user';
+      userElement.dataset.promptText = message.content;
+      userElement.dataset.messageIndex = String(index);
+      userElement.innerHTML = `<div class="msg-bubble">${escapeHtml(message.content)}</div>`;
+      createUserActionBar(userElement, message.content, timestamp);
+      thread.appendChild(userElement);
+      return;
+    }
+    if (message.role !== 'assistant') return;
+
+    const assistantElement = document.createElement('div');
+    assistantElement.className = 'chat-msg assistant';
+    if (message.reasoning) {
+      const reasoning = document.createElement('div');
+      reasoning.className = 'reasoning-box';
+      reasoning.innerHTML = '<div class="reasoning-summary">Thinking Process Trace</div><div class="reasoning-content"></div>';
+      reasoning.querySelector('.reasoning-content').textContent = message.reasoning;
+      assistantElement.appendChild(reasoning);
+    }
+    const bubble = document.createElement('div');
+    bubble.className = 'msg-bubble';
+    bubble.innerHTML = `<div class="chat-md-content">${renderMarkdown(message.content || '')}</div>`;
+    assistantElement.appendChild(bubble);
+    const previousUser = [...messages.slice(0, index)].reverse().find((entry) => entry.role === 'user');
+    createResponseActionBar(
+      assistantElement,
+      message.content || '',
+      previousUser?.content || '',
+      message.model || state.selectedModel,
+      Number(message.elapsed_ms) || 0,
+      timestamp,
+    );
+    thread.appendChild(assistantElement);
+  });
+
+  const hasMessages = messages.some((message) => message.role === 'user' || message.role === 'assistant');
+  setChatWorkspaceHasMessages(hasMessages);
+  if (hasMessages) history.scrollTop = history.scrollHeight;
+}
+
+async function loadChatSession(chatId) {
+  if (state.isStreaming) {
+    showToast('Wait for the current reply to finish before switching chats.', 'warning');
+    return;
+  }
+  if (state.currentChatId && state.chatMessages.length > state.currentChatMessageCount) {
+    try {
+      await persistChatMessages(
+        state.currentChatMessageCount,
+        state.chatMessages.slice(state.currentChatMessageCount),
+      );
+    } catch (error) {
+      showToast(`Could not save the current reply before switching chats: ${error.message}`, 'error');
+      return;
+    }
+  }
+  const chat = await chatApi(`/api/chats/${encodeURIComponent(chatId)}`);
+  state.currentChatId = chat.id;
+  state.currentChatMessageCount = Array.isArray(chat.messages) ? chat.messages.length : 0;
+  state.chatMessages = (chat.messages || []).map((message) => ({ role: message.role, content: message.content }));
+  localStorage.setItem('gaia_current_chat_id', chat.id);
+  renderStoredChat(chat.messages || []);
+  renderChatList();
+  const panel = document.getElementById('chat-history-panel');
+  if (panel) panel.hidden = true;
+  const toggle = document.getElementById('btn-toggle-chat-history');
+  toggle?.setAttribute('aria-expanded', 'false');
+}
+
+async function createNewChat() {
+  if (state.isStreaming) {
+    showToast('Wait for the current reply to finish before starting another chat.', 'warning');
+    return;
+  }
+  try {
+    if (state.currentChatId && state.chatMessages.length > state.currentChatMessageCount) {
+      await persistChatMessages(
+        state.currentChatMessageCount,
+        state.chatMessages.slice(state.currentChatMessageCount),
+      );
+    }
+    const chat = await chatApi('/api/chats', {
+      method: 'POST',
+      body: JSON.stringify({ title: 'New chat' }),
+    });
+    state.currentChatId = chat.id;
+    state.currentChatMessageCount = 0;
+    state.chatMessages = [];
+    localStorage.setItem('gaia_current_chat_id', chat.id);
+    state.chatList = [chat, ...state.chatList.filter((item) => item.id !== chat.id)];
+    renderChatList();
+    renderStoredChat([]);
+    const input = document.getElementById('chat-input');
+    if (input) {
+      input.value = '';
+      input.style.height = '24px';
+      input.focus();
+    }
+    const sendButton = document.getElementById('btn-send-chat');
+    if (sendButton) sendButton.disabled = true;
+    updateHeroGreeting(true);
+    const panel = document.getElementById('chat-history-panel');
+    if (panel) panel.hidden = true;
+    document.getElementById('btn-toggle-chat-history')?.setAttribute('aria-expanded', 'false');
+    try {
+      await refreshChatList();
+    } catch (error) {
+      showToast(`Chat created, but history could not refresh: ${error.message}`, 'error');
+    }
+  } catch (error) {
+    showToast(`Could not create chat: ${error.message}`, 'error');
+  }
+}
+
+async function initializeChatSessions() {
+  await refreshChatList();
+  const savedId = localStorage.getItem('gaia_current_chat_id');
+  const initial = state.chatList.find((chat) => chat.id === savedId) || state.chatList[0];
+  if (initial) {
+    await loadChatSession(initial.id);
+  } else {
+    await createNewChat();
+  }
+}
+
+function initChatSessions() {
+  const panel = document.getElementById('chat-history-panel');
+  const toggle = document.getElementById('btn-toggle-chat-history');
+  const list = document.getElementById('chat-history-list');
+  const search = document.getElementById('chat-history-search');
+  const archivedToggle = document.getElementById('btn-toggle-archived-chats');
+  const startNewChat = () => createNewChat();
+
+  toggle?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (!panel) return;
+    panel.hidden = !panel.hidden;
+    toggle.setAttribute('aria-expanded', String(!panel.hidden));
+    if (!panel.hidden) refreshChatList().catch((error) => showToast(`Could not load chats: ${error.message}`, 'error'));
+  });
+  document.getElementById('btn-new-chat')?.addEventListener('click', startNewChat);
+  document.getElementById('btn-history-new-chat')?.addEventListener('click', startNewChat);
+  list?.addEventListener('click', (event) => {
+    const action = event.target.closest('[data-chat-action]');
+    if (action) {
+      event.preventDefault();
+      event.stopPropagation();
+      handleChatHistoryAction(action).catch((error) => {
+        showToast(`Could not update chat: ${error.message}`, 'error');
+      });
+      return;
+    }
+    const item = event.target.closest('.chat-history-item');
+    if (!item) return;
+    if (item.dataset.chatId === state.currentChatId) {
+      if (panel) panel.hidden = true;
+      toggle?.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    loadChatSession(item.dataset.chatId).catch((error) => showToast(`Could not open chat: ${error.message}`, 'error'));
+  });
+  search?.addEventListener('input', () => {
+    state.chatSearchQuery = search.value;
+    clearTimeout(search.chatSearchTimer);
+    search.chatSearchTimer = setTimeout(() => {
+      refreshChatList().catch((error) => showToast(`Could not search chats: ${error.message}`, 'error'));
+    }, 180);
+  });
+  archivedToggle?.addEventListener('click', () => {
+    state.chatShowArchived = !state.chatShowArchived;
+    archivedToggle.textContent = state.chatShowArchived ? 'Show active chats' : 'Show archived';
+    archivedToggle.setAttribute('aria-pressed', String(state.chatShowArchived));
+    refreshChatList().catch((error) => showToast(`Could not load chats: ${error.message}`, 'error'));
+  });
+  document.addEventListener('click', (event) => {
+    if (panel && !panel.hidden && !panel.contains(event.target) && !toggle?.contains(event.target)) {
+      panel.hidden = true;
+      toggle?.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  if (archivedToggle) {
+    archivedToggle.textContent = state.chatShowArchived ? 'Show active chats' : 'Show archived';
+    archivedToggle.setAttribute('aria-pressed', String(state.chatShowArchived));
+  }
+  state.chatSessionsReady = initializeChatSessions().catch((error) => {
+    showToast(`Could not load chat history: ${error.message}`, 'error');
+    return false;
+  });
+}
+
+async function persistChatMessages(fromIndex, messages) {
+  if (!state.currentChatId) throw new Error('No chat is selected');
+  const saved = await chatApi(`/api/chats/${encodeURIComponent(state.currentChatId)}/messages`, {
+    method: 'PUT',
+    body: JSON.stringify({ from_index: fromIndex, messages }),
+  });
+  state.currentChatMessageCount = saved.message_count;
+  const index = state.chatList.findIndex((chat) => chat.id === state.currentChatId);
+  if (index >= 0) {
+    const [current] = state.chatList.splice(index, 1);
+    current.message_count = saved.message_count;
+    state.chatList.unshift(current);
+    renderChatList();
+  }
+  return saved;
+}
+
 function initPlayground() {
   const sendBtn = document.getElementById('btn-send-chat');
   const input = document.getElementById('chat-input');
@@ -6247,29 +6680,10 @@ function initPlayground() {
 
   // Clear Chat Button Handler
   if (clearBtn) {
-    clearBtn.addEventListener('click', () => {
-      state.chatMessages = [];
-      state.artifacts = {};
-      state.activeArtifactId = null;
-      closeArtifactWorkbench();
-      const history = document.getElementById('chat-history');
-      const thread = history?.querySelector('.chat-thread-container');
-      if (thread) thread.innerHTML = '';
-      const workspace = document.getElementById('playground-workspace');
-      if (workspace) workspace.classList.remove('has-messages');
-      document.body.classList.remove('dock-vertical');
-      window.GaiaGlassDock?.updateDockMode(false);
-      const heroEl = document.getElementById('playground-hero');
-      if (heroEl) heroEl.classList.remove('hidden');
-      updateHeroGreeting(true);
-      if (input) {
-        input.value = '';
-        input.style.height = 'auto';
-      }
-      if (sendBtn) sendBtn.disabled = true;
-      showToast('Chat history cleared', 'info');
-    });
+    clearBtn.addEventListener('click', createNewChat);
   }
+
+  initChatSessions();
 
   // Initialize Artifacts Workbench controls & resizer
   initArtifactsWorkbench();
@@ -7475,7 +7889,7 @@ function createUserActionBar(userMsgEl, userText, timestamp = new Date()) {
   userMsgEl.appendChild(bar);
 }
 
-function retryUserMessage(userMsgEl, userText) {
+async function retryUserMessage(userMsgEl, userText) {
   if (state.isStreaming) {
     showToast('A message is already generating', 'warning');
     return;
@@ -7493,27 +7907,24 @@ function retryUserMessage(userMsgEl, userText) {
     toRemove.remove();
   }
 
-  // Find index of this user message among all .chat-msg.user in thread
+  const storedIndex = Number(userMsgEl.dataset.messageIndex);
   const allUserEls = Array.from(thread.querySelectorAll('.chat-msg.user'));
   const userIdx = allUserEls.indexOf(userMsgEl);
-
-  // Slice state.chatMessages up to this user message
-  if (userIdx !== -1) {
-    let countUsers = 0;
-    const newChatMessages = [];
-    for (const msg of state.chatMessages) {
-      if (msg.role === 'user') {
-        if (countUsers === userIdx) {
-          newChatMessages.push({ role: 'user', content: userText });
-          break;
-        }
-        countUsers++;
-      }
-      newChatMessages.push(msg);
-    }
-    state.chatMessages = newChatMessages;
-  } else {
-    state.chatMessages = [{ role: 'user', content: userText }];
+  const messageIndex = Number.isInteger(storedIndex) && storedIndex >= 0
+    ? storedIndex
+    : userIdx;
+  state.chatMessages = [
+    ...state.chatMessages.slice(0, Math.max(0, messageIndex)),
+    { role: 'user', content: userText },
+  ];
+  try {
+    await persistChatMessages(Math.max(0, messageIndex), [state.chatMessages[Math.max(0, messageIndex)]]);
+  } catch (error) {
+    showToast(`Could not save the edited message: ${error.message}`, 'error');
+    await loadChatSession(state.currentChatId).catch((loadError) => {
+      showToast(`Could not restore the chat: ${loadError.message}`, 'error');
+    });
+    return;
   }
 
   const modality = detectQueryModality(state.selectedModel, userText);
@@ -7652,6 +8063,7 @@ async function retryChatMessage(promptText, failedAssistantEl = null) {
   // Pop previous assistant message from state.chatMessages if present
   if (state.chatMessages.length && state.chatMessages[state.chatMessages.length - 1].role === 'assistant') {
     state.chatMessages.pop();
+    state.currentChatMessageCount = state.chatMessages.length;
   }
 
   const modality = detectQueryModality(state.selectedModel, promptText);
@@ -7915,6 +8327,17 @@ async function runAssistantStream(assistantMsgEl, bubbleEl, loaderObj, userText,
 
     const elapsed = Math.round(performance.now() - startTime);
     state.chatMessages.push({ role: 'assistant', content: finalDisplayContent });
+    try {
+      await persistChatMessages(state.chatMessages.length - 1, [{
+        role: 'assistant',
+        content: finalDisplayContent,
+        reasoning: fullReasoning,
+        model: state.selectedModel,
+        elapsed_ms: elapsed,
+      }]);
+    } catch (error) {
+      showToast(`Reply generated but could not be saved: ${error.message}`, 'error', 6000);
+    }
 
     // Parse and render rich interactive media cards (without any raw base64!)
     parseAndRenderMediaContent(assistantMsgEl, bubbleEl, fullContent, fullReasoning, userText, modality);
@@ -7948,21 +8371,23 @@ async function sendChatMessage() {
   const userText = input.value.trim();
   if (!userText) return;
 
+  try {
+    if (state.chatSessionsReady) await state.chatSessionsReady;
+    if (!state.currentChatId) await initializeChatSessions();
+    if (state.chatMessages.length > state.currentChatMessageCount) {
+      await persistChatMessages(
+        state.currentChatMessageCount,
+        state.chatMessages.slice(state.currentChatMessageCount),
+      );
+    }
+  } catch (error) {
+    showToast(`Could not prepare chat: ${error.message}`, 'error');
+    return;
+  }
+
   window.triggerHaptic?.(12);
 
-  // Toggle active chat workspace mode & shift dock to left vertical format
-  const workspace = document.getElementById('playground-workspace');
-  if (workspace) {
-    workspace.classList.add('has-messages');
-  }
-  document.body.classList.add('dock-vertical');
-  window.GaiaGlassDock?.updateDockMode(true);
-
-  // Hide the centered playground hero when sending message
-  const heroEl = document.getElementById('playground-hero');
-  if (heroEl) {
-    heroEl.classList.add('hidden');
-  }
+  setChatWorkspaceHasMessages(true);
 
   input.value = '';
   input.style.height = '24px';
@@ -7979,11 +8404,38 @@ async function sendChatMessage() {
   const userMsgEl = document.createElement('div');
   userMsgEl.className = 'chat-msg user';
   userMsgEl.dataset.promptText = userText;
+  userMsgEl.dataset.messageIndex = String(state.chatMessages.length);
   userMsgEl.innerHTML = `<div class="msg-bubble">${escapeHtml(userText)}</div>`;
   createUserActionBar(userMsgEl, userText, new Date());
   thread.appendChild(userMsgEl);
 
+  const isFirstMessage = !state.chatMessages.some((message) => message.role === 'user' || message.role === 'assistant');
+  const saveFromIndex = state.currentChatMessageCount;
   state.chatMessages.push({ role: 'user', content: userText });
+  try {
+    await persistChatMessages(saveFromIndex, [{ role: 'user', content: userText }]);
+  } catch (error) {
+    state.chatMessages.pop();
+    userMsgEl.remove();
+    input.value = userText;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    showToast(`Could not save your message: ${error.message}`, 'error', 6000);
+    return;
+  }
+  if (isFirstMessage) {
+    const title = window.GaiaTitles?.localTitle(userText) || userText.slice(0, 60);
+    try {
+      await chatApi(`/api/chats/${encodeURIComponent(state.currentChatId)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ generated_title: title }),
+      });
+      const current = state.chatList.find((chat) => chat.id === state.currentChatId);
+      if (current) current.title = title;
+      renderChatList();
+    } catch (error) {
+      showToast(`Message saved, but its chat title could not be updated: ${error.message}`, 'error');
+    }
+  }
 
   // Detect modality: 'image', 'video', or 'text'
   const modality = detectQueryModality(state.selectedModel, userText);

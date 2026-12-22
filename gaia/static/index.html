@@ -30,7 +30,7 @@
 
   <link rel="stylesheet" href="/static/tokens.css?v=62" />
   <link rel="stylesheet" href="/static/vendor/katex/katex.min.css?v=1" />
-  <link rel="stylesheet" href="/static/style.css?v=115" />
+  <link rel="stylesheet" href="/static/style.css?v=118" />
   <link rel="stylesheet" href="/static/tool-steps.css?v=8" />
   <link rel="stylesheet" href="/static/message-controls.css?v=4" />
   <link rel="stylesheet" href="/static/chat-management.css?v=2" />
@@ -531,7 +531,7 @@
               <line x1="3" y1="18" x2="21" y2="18"></line>
             </svg>
           </button>
-          <h1 id="page-heading">Control Center</h1>
+          <h1 id="page-heading">Chats</h1>
           <p id="page-subheading"></p>
         </div>
 
@@ -728,7 +728,30 @@
 
             <!-- Top Floating Bar: Plan Pill & Top Right Action Tools -->
             <div class="claude-top-bar">
-              <div class="claude-top-left"></div>
+              <div class="claude-top-left">
+                <button class="chat-history-toggle claude-icon-btn" id="btn-toggle-chat-history" type="button" aria-label="Open chat history" aria-expanded="false">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z"></path>
+                  </svg>
+                  <span>Chats</span>
+                </button>
+                <button class="claude-icon-btn chat-new-button" id="btn-new-chat" type="button" title="New chat" aria-label="New chat">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <path d="M12 5v14M5 12h14"></path>
+                  </svg>
+                </button>
+                <section class="chat-history-panel" id="chat-history-panel" aria-label="Chat history" hidden>
+                  <div class="chat-history-panel-header">
+                    <span>Chat history</span>
+                    <button type="button" class="btn btn-primary btn-sm" id="btn-history-new-chat">New chat</button>
+                  </div>
+                  <div class="chat-history-toolbar">
+                    <input type="search" id="chat-history-search" class="chat-history-search" placeholder="Search chats..." aria-label="Search chat history" />
+                    <button type="button" class="chat-history-archived-toggle" id="btn-toggle-archived-chats" aria-pressed="false">Show archived</button>
+                  </div>
+                  <div class="chat-history-list" id="chat-history-list" role="list"></div>
+                </section>
+              </div>
 
               <div class="claude-top-center">
                 <button type="button" class="claude-top-model-chip" id="claude-top-model-chip" aria-haspopup="dialog" aria-label="Select Model" title="Select Model">
@@ -755,7 +778,7 @@
                   </button>
                   <div class="playground-settings-dropdown" id="playground-settings-dropdown">
                     <div class="settings-dropdown-header">
-                      <div class="settings-dropdown-tabs" role="tablist" aria-label="Playground settings">
+                      <div class="settings-dropdown-tabs" role="tablist" aria-label="Chat settings">
                         <button type="button" class="settings-dropdown-tab active" id="tab-pg-parameters" role="tab" aria-selected="true" aria-controls="panel-pg-parameters">Parameters</button>
                         <button type="button" class="settings-dropdown-tab" id="tab-pg-custom-provider" role="tab" aria-selected="false" aria-controls="panel-pg-custom-provider">Custom Provider</button>
                       </div>
@@ -910,12 +933,10 @@
                   </div>
                 </div>
 
-                <!-- Clear Chat Button -->
-                <button class="claude-icon-btn" id="btn-clear-chat" type="button" title="Clear chat history" aria-label="Clear chat">
+                <!-- Start another conversation without removing saved history -->
+                <button class="claude-icon-btn" id="btn-clear-chat" type="button" title="New chat" aria-label="New chat">
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                    <path d="M3 6h18"></path>
-                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
-                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+                    <path d="M12 5v14M5 12h14"></path>
                   </svg>
                 </button>
 
@@ -2492,8 +2513,8 @@
   <script src="/static/reading-tools.js?v=1"></script>
   <script src="/static/follow-ups.js?v=1"></script>
   <script src="/static/preloader.js?v=2"></script>
-  <script src="/static/app.js?v=115"></script>
-  <script src="/static/glass-dock.js?v=83"></script>
+  <script src="/static/app.js?v=121"></script>
+  <script src="/static/glass-dock.js?v=84"></script>
   <script src="/static/updates-panel.js?v=2"></script>
 </body>
 

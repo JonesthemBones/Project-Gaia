@@ -14,8 +14,8 @@
     {
       id: 'playground',
       type: 'tab',
-      title: 'Playground',
-      icon: `<svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>`,
+      title: 'Chats',
+      icon: `<svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z"></path></svg>`,
     },
     {
       id: 'control',

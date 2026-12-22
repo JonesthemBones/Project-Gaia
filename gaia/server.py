@@ -2628,17 +2628,9 @@ async def api_update_chat(chat_id: str, request: Request):
 
 
 @app.delete("/api/chats/{chat_id}")
-async def api_delete_chat(chat_id: str, request: Request):
-    now = (request.query_params.get("now") or "").lower() in ("1", "true")
-    if not db.delete_chat(chat_id, now=now):
+async def api_delete_chat(chat_id: str):
+    if not db.delete_chat(chat_id):
         raise HTTPException(status_code=404, detail="Chat not found")
-    return {"status": "ok", "restorable_seconds": 0 if now else db.DELETED_CHAT_KEEP_SECONDS}
-
-
-@app.post("/api/chats/{chat_id}/restore")
-async def api_restore_chat(chat_id: str):
-    if not db.restore_chat(chat_id):
-        raise HTTPException(status_code=404, detail="Chat not found or already removed")
     return {"status": "ok"}
 
 

@@ -1648,7 +1648,7 @@ def get_all_model_settings() -> Dict[str, Dict[str, Any]]:
 CHAT_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 CHAT_ROLES = ("user", "assistant", "system")
 MAX_CHAT_TITLE = 120
-DELETED_CHAT_KEEP_SECONDS = 600   # a deleted chat can be restored for this long, then it is purged
+DELETED_CHAT_KEEP_SECONDS = 600   # cleanup window for soft-deleted rows created by older versions
 TITLE_SOURCES = ("auto", "model", "user")
 MAX_MESSAGE_CHARS = 25_000_000  # generated images arrive inline as base64 data URIs
 MAX_MESSAGES_PER_SAVE = 2000
@@ -2104,32 +2104,14 @@ def set_chat_flags(chat_id: str, pinned: Optional[bool] = None, archived: Option
     return True
 
 
-def delete_chat(chat_id: str, now: bool = False) -> bool:
-    """Soft delete: hide the chat so it can be restored for DELETED_CHAT_KEEP_SECONDS, then it is purged.
-    With now=True the chat and all its messages are removed at once. False if there is no such chat."""
+def delete_chat(chat_id: str) -> bool:
+    """Permanently delete a chat and its messages. False if the chat does not exist."""
     if not CHAT_ID_RE.match(chat_id or ""):
         return False
     init_db()
     with closing(get_db_connection()) as conn:
-        if now:
-            conn.execute("DELETE FROM chat_nodes WHERE chat_id = ?", (chat_id,))
-            cur = conn.execute("DELETE FROM chats WHERE id = ?", (chat_id,))
-        else:
-            cur = conn.execute(
-                "UPDATE chats SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL", (chat_id,)
-            )
-        conn.commit()
-        return cur.rowcount > 0
-
-
-def restore_chat(chat_id: str) -> bool:
-    """Undo a soft delete. False if the chat was not deleted, or has already been purged."""
-    if not CHAT_ID_RE.match(chat_id or ""):
-        return False
-    init_db()
-    with closing(get_db_connection()) as conn:
-        _purge_deleted_chats(conn, DELETED_CHAT_KEEP_SECONDS)
-        cur = conn.execute("UPDATE chats SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL", (chat_id,))
+        conn.execute("DELETE FROM chat_nodes WHERE chat_id = ?", (chat_id,))
+        cur = conn.execute("DELETE FROM chats WHERE id = ?", (chat_id,))
         conn.commit()
         return cur.rowcount > 0
 
