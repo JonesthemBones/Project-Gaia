@@ -30,7 +30,7 @@
 
   <link rel="stylesheet" href="/static/tokens.css?v=62" />
   <link rel="stylesheet" href="/static/vendor/katex/katex.min.css?v=1" />
-  <link rel="stylesheet" href="/static/style.css?v=118" />
+  <link rel="stylesheet" href="/static/style.css?v=119" />
   <link rel="stylesheet" href="/static/tool-steps.css?v=8" />
   <link rel="stylesheet" href="/static/message-controls.css?v=4" />
   <link rel="stylesheet" href="/static/chat-management.css?v=2" />
@@ -982,11 +982,12 @@
                   <div class="claude-input-card" id="claude-input-card">
                     <textarea class="claude-textarea" id="chat-input" rows="1"
                       placeholder="How can I help you today?"></textarea>
+                    <div class="chat-attachment-list" id="chat-attachment-list" aria-live="polite" hidden></div>
 
                     <div class="claude-input-bottom-bar">
                       <!-- Bottom Left: '+' Attachment & Model Selector -->
                       <div class="claude-input-actions-left">
-                        <button class="claude-attach-btn" id="claude-attach-btn" type="button" title="Attach file or context" aria-label="Attach">
+                        <button class="claude-attach-btn" id="claude-attach-btn" type="button" title="Attach text, code, images, PDF, DOCX, or XLSX" aria-label="Attach files">
                           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <line x1="12" y1="5" x2="12" y2="19"></line>
                             <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -2513,7 +2514,7 @@
   <script src="/static/reading-tools.js?v=1"></script>
   <script src="/static/follow-ups.js?v=1"></script>
   <script src="/static/preloader.js?v=2"></script>
-  <script src="/static/app.js?v=121"></script>
+  <script src="/static/app.js?v=123"></script>
   <script src="/static/glass-dock.js?v=84"></script>
   <script src="/static/updates-panel.js?v=2"></script>
 </body>

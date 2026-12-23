@@ -10,8 +10,10 @@ import hmac
 import hashlib
 import json
 import os
+import re
 import secrets
 import threading
+import ipaddress
 from typing import Dict, Iterable, Optional, Tuple
 from urllib.parse import urlsplit
 
@@ -31,6 +33,61 @@ PROTECTED_PREFIXES = ()
 DEFAULT_GATEWAY_KEY = "Insom-Gaia"
 _KEY_CACHE: Optional[str] = None
 _KEY_LOCK = threading.Lock()
+
+
+def _clean_origin_string(raw: str) -> Optional[str]:
+    """Normalize a valid HTTP(S) origin, rejecting paths, credentials, and malformed hosts."""
+    if not isinstance(raw, str):
+        return None
+    value = raw.strip()
+    if not value or any(character.isspace() for character in value):
+        return None
+    try:
+        parsed = urlsplit(value)
+        if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+            return None
+        if parsed.path not in ("", "/") or parsed.query or parsed.fragment:
+            return None
+        if parsed.username is not None or parsed.password is not None:
+            return None
+        hostname = parsed.hostname
+        port = parsed.port
+    except ValueError:
+        return None
+    if not hostname or (port is not None and port == 0):
+        return None
+
+    hostname = hostname.rstrip(".").lower()
+    if ":" in hostname:
+        try:
+            hostname = f"[{ipaddress.IPv6Address(hostname).compressed}]"
+        except ipaddress.AddressValueError:
+            return None
+    else:
+        try:
+            hostname = hostname.encode("idna").decode("ascii")
+        except UnicodeError:
+            return None
+        labels = hostname.split(".")
+        if any(
+            not label
+            or len(label) > 63
+            or not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?", label)
+            for label in labels
+        ):
+            return None
+
+    scheme = parsed.scheme.lower()
+    if port == (80 if scheme == "http" else 443):
+        port = None
+    authority = hostname if port is None else f"{hostname}:{port}"
+    return f"{scheme}://{authority}"
+
+
+def _extra_allowed_origins() -> set[str]:
+    raw = db.get_setting("allowed_origins", "") or ""
+    origins = (_clean_origin_string(value) for value in raw.split(","))
+    return {origin for origin in origins if origin}
 
 
 def get_gateway_key() -> str:

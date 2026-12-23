@@ -123,8 +123,8 @@ trap 'EXIT_CODE=$?; if [ $EXIT_CODE -ne 0 ]; then echo ""; echo "Project Gaia ex
 
 cd "$DIR/gaia" || exit 1
 
-# Check basic dependencies (starlette, uvicorn, httpx)
-if ! "$PYTHON_BIN" -c "import starlette, uvicorn, httpx" 2>/dev/null; then
+# Check basic dependencies (starlette, uvicorn, httpx, pypdf)
+if ! "$PYTHON_BIN" -c "import starlette, uvicorn, httpx, pypdf" 2>/dev/null; then
     # Homebrew and Debian/Ubuntu Pythons refuse global pip installs (PEP 668), so install into a
     # private virtualenv like start.bat does. Falls back to the plain interpreter if venv is unavailable.
     VENV_DIR="$DIR/gaia/.venv"
@@ -140,7 +140,7 @@ if ! "$PYTHON_BIN" -c "import starlette, uvicorn, httpx" 2>/dev/null; then
 
     echo "  [*] Installing required dependencies from requirements.txt..."
     "$PYTHON_BIN" -m pip install -r "$DIR/requirements.txt" || true
-    if ! "$PYTHON_BIN" -c "import starlette, uvicorn, httpx" 2>/dev/null; then
+    if ! "$PYTHON_BIN" -c "import starlette, uvicorn, httpx, pypdf" 2>/dev/null; then
         echo "  [ERROR] Could not install Project Gaia's Python dependencies."
         echo "          Try manually: $PYTHON_BIN -m pip install -r \"$DIR/requirements.txt\""
         exit 1

@@ -6,6 +6,7 @@ Port 5000
 
 import asyncio
 import base64
+import binascii
 import copy
 import json
 import os
@@ -156,6 +157,7 @@ logger = logging.getLogger("gaia.server")
 
 import tunnel
 import db
+import attachments
 import providers
 import security
 import updater
@@ -2551,6 +2553,26 @@ async def userscript_file(request: Request):
     return Response(content=userscript.build(base_url, ngrok_url=ngrok_url), media_type="text/javascript",
                     headers={"Cache-Control": "no-store"})
 
+
+@app.post("/api/attachments/extract")
+async def api_extract_attachment(request: Request):
+    body = await _json_object(request)
+    filename = body.get("name")
+    encoded = body.get("data")
+    if not isinstance(filename, str) or not isinstance(encoded, str):
+        raise HTTPException(status_code=400, detail="A filename and base64-encoded file data are required.")
+    max_encoded_chars = ((attachments.MAX_ATTACHMENT_BYTES + 2) // 3) * 4
+    if len(encoded) > max_encoded_chars:
+        raise HTTPException(status_code=413, detail="Files must be 8 MB or smaller.")
+    try:
+        file_data = base64.b64decode(encoded, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=400, detail="The uploaded file data is invalid.")
+    try:
+        text = attachments.extract_office_text(filename, file_data)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    return {"text": text}
 
 
 

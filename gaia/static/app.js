@@ -16,6 +16,9 @@ const state = {
   chatList: [],
   currentChatId: null,
   currentChatMessageCount: 0,
+  pendingAttachments: [],
+  pendingAttachmentReads: 0,
+  attachmentQueue: Promise.resolve(),
   chatShowArchived: false,
   chatSearchQuery: '',
   chatListRequestId: 0,
@@ -37,6 +40,21 @@ const state = {
   voiceAutoSpeak: localStorage.getItem('gaia_voice_autospeak') !== 'false',
   currentAudio: null,
 };
+
+const CHAT_ATTACHMENT_MAX_BYTES = 8 * 1024 * 1024;
+const CHAT_ATTACHMENT_MAX_TOTAL_BYTES = 14 * 1024 * 1024;
+const CHAT_ATTACHMENT_MAX_COUNT = 10;
+const CHAT_TEXT_FILE_EXTENSIONS = new Set([
+  '.txt', '.md', '.markdown', '.rst', '.py', '.js', '.jsx', '.ts', '.tsx', '.java',
+  '.c', '.h', '.cpp', '.cs', '.go', '.rs', '.php', '.rb', '.swift', '.kt', '.kts',
+  '.sh', '.bash', '.zsh', '.ps1', '.bat', '.cmd', '.html', '.htm', '.css', '.scss',
+  '.less', '.json', '.jsonl', '.yaml', '.yml', '.toml', '.ini', '.cfg', '.conf',
+  '.xml', '.sql', '.graphql', '.gql', '.graphqls', '.proto', '.csv', '.tsv', '.log', '.ipynb',
+  '.mjs', '.cjs', '.cxx', '.cc', '.hpp', '.vue', '.svelte', '.dart', '.ex', '.exs',
+  '.erl', '.hrl', '.hs', '.scala', '.sc', '.pl', '.lua', '.r', '.tex', '.adoc',
+  '.tf', '.hcl', '.properties', '.gradle', '.groovy', '.sol', '.move', '.vy',
+  '.jsonc', '.lock', '.diff', '.patch', '.prisma', '.jinja', '.j2',
+]);
 
 // ===================================================================
 // Custom Toast Notification System (NO DEFAULT GOOGLE POPUPS)
@@ -81,6 +99,160 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        reject(new Error(`Could not read ${file.name || 'the image file'} as image data.`));
+        return;
+      }
+      resolve(reader.result);
+    };
+    reader.onerror = () => reject(new Error(`Could not read ${file.name || 'the image file'}.`));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function encodeFileAsBase64(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function getAttachmentExtension(fileName) {
+  const lowerName = String(fileName || '').toLowerCase();
+  const dot = lowerName.lastIndexOf('.');
+  return dot >= 0 ? lowerName.slice(dot) : '';
+}
+
+async function readChatAttachment(file) {
+  const name = (file.name || `pasted-image-${Date.now()}.png`).replace(/[\r\n]/g, ' ').slice(0, 255);
+  const extension = getAttachmentExtension(name);
+  if (!file.size) throw new Error(`${name} is empty.`);
+  if (file.size > CHAT_ATTACHMENT_MAX_BYTES) {
+    throw new Error(`${name} is larger than the 8 MB per-file limit.`);
+  }
+
+  if (['.pdf', '.docx', '.xlsx'].includes(extension)) {
+    const response = await chatApi('/api/attachments/extract', {
+      method: 'POST',
+      body: JSON.stringify({ name, data: await encodeFileAsBase64(file) }),
+    });
+    return {
+      name,
+      mime: file.type || 'application/octet-stream',
+      size: file.size,
+      text: response.text,
+    };
+  }
+  if (['.doc', '.xls'].includes(extension)) {
+    throw new Error(`Legacy ${extension} files are not supported. Save as ${extension}x and attach again.`);
+  }
+
+  const imageTypes = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+  const imageMime = file.type || ({
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.gif': 'image/gif',
+    '.webp': 'image/webp',
+  }[extension] || '');
+  if (imageTypes.has(imageMime)) {
+    return { name, mime: imageMime, size: file.size, text: await readFileAsDataUrl(file) };
+  }
+
+  const isTextFile = CHAT_TEXT_FILE_EXTENSIONS.has(extension) ||
+    ['.env', '.gitignore', '.dockerfile', '.makefile'].includes(name.toLowerCase()) ||
+    file.type.startsWith('text/') ||
+    ['application/json', 'application/xml', 'application/yaml', 'application/x-yaml'].includes(file.type);
+  if (!isTextFile) {
+    throw new Error(`${name} is not a supported file type. Attach text/code, PNG/JPEG/GIF/WebP, PDF, DOCX, or XLSX.`);
+  }
+
+  const text = await file.text();
+  if (text.includes('\0')) throw new Error(`${name} appears to be a binary file, not readable text.`);
+  if (text.length > 2_000_000) throw new Error(`${name} contains more than 2,000,000 characters.`);
+  return {
+    name,
+    mime: file.type || 'text/plain',
+    size: file.size,
+    text,
+  };
+}
+
+async function addChatAttachments(files) {
+  if (!files.length) return;
+  state.pendingAttachmentReads += files.length;
+  updateChatSendButton();
+  state.attachmentQueue = state.attachmentQueue.then(async () => {
+    for (const file of files) {
+      if (state.pendingAttachments.length >= CHAT_ATTACHMENT_MAX_COUNT) {
+        showToast(`Attach no more than ${CHAT_ATTACHMENT_MAX_COUNT} files per message.`, 'warning');
+        break;
+      }
+      const totalBytes = state.pendingAttachments.reduce((total, attachment) => total + attachment.size, 0);
+      if (totalBytes + file.size > CHAT_ATTACHMENT_MAX_TOTAL_BYTES) {
+        showToast('Attachments exceed the 14 MB total limit.', 'warning');
+        break;
+      }
+      try {
+        state.pendingAttachments.push(await readChatAttachment(file));
+        renderPendingAttachments();
+      } catch (error) {
+        showToast(error.message, 'error', 6000);
+      }
+    }
+  }).catch((error) => {
+    showToast(`Could not load attachments: ${error.message}`, 'error', 6000);
+  });
+  try {
+    await state.attachmentQueue;
+  } finally {
+    state.pendingAttachmentReads -= files.length;
+    updateChatSendButton();
+  }
+}
+
+function updateChatSendButton() {
+  const input = document.getElementById('chat-input');
+  const sendButton = document.getElementById('btn-send-chat');
+  if (sendButton) {
+    sendButton.disabled = !(input?.value.trim() || state.pendingAttachments.length) ||
+      state.pendingAttachmentReads > 0 || state.isStreaming;
+  }
+}
+
+function renderPendingAttachments() {
+  const list = document.getElementById('chat-attachment-list');
+  if (!list) return;
+  list.replaceChildren();
+  list.hidden = state.pendingAttachments.length === 0;
+  state.pendingAttachments.forEach((attachment, index) => {
+    const chip = document.createElement('span');
+    chip.className = 'chat-attachment-chip';
+    const name = document.createElement('span');
+    name.className = 'chat-attachment-chip-name';
+    name.textContent = attachment.name;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'chat-attachment-remove';
+    remove.setAttribute('aria-label', `Remove ${attachment.name}`);
+    remove.textContent = '\u00d7';
+    remove.addEventListener('click', () => {
+      state.pendingAttachments.splice(index, 1);
+      renderPendingAttachments();
+      updateChatSendButton();
+    });
+    chip.append(name, remove);
+    list.appendChild(chip);
+  });
 }
 
 // Media URLs pulled out of model output: allow only web, generated-file and inline media sources.
@@ -2559,7 +2731,7 @@ async function loadCookiesTab() {
     claude: {
       title: 'Claude SessionKey Stacker',
       desc: 'Paste sessionKey strings (sk-ant-sid02-...). Stacks multiple sessions into the Project Gaia Unified Vault (SQLite).',
-      placeholder: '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',
+      placeholder: 'Paste your Claude session key here',
     },
     kimi: {
       title: 'Kimi JWT Stacker',
@@ -6145,6 +6317,35 @@ function setChatWorkspaceHasMessages(hasMessages) {
   document.getElementById('playground-hero')?.classList.toggle('hidden', hasMessages);
 }
 
+function renderUserMessageBubble(message) {
+  const bubble = document.createElement('div');
+  bubble.className = 'msg-bubble';
+  if (message.content) bubble.appendChild(document.createTextNode(message.content));
+
+  const attachments = Array.isArray(message.attachments) ? message.attachments : [];
+  if (attachments.length) {
+    const attachmentList = document.createElement('div');
+    attachmentList.className = 'chat-msg-attachments';
+    attachments.forEach((attachment) => {
+      const item = document.createElement('span');
+      item.className = 'chat-msg-attachment';
+      if (attachment.mime?.startsWith('image/') && /^data:image\/(?:png|jpe?g|gif|webp);base64,/i.test(attachment.text || '')) {
+        const preview = document.createElement('img');
+        preview.className = 'chat-msg-attachment-preview';
+        preview.src = attachment.text;
+        preview.alt = attachment.name || 'Attached image';
+        item.appendChild(preview);
+      }
+      const name = document.createElement('span');
+      name.textContent = attachment.name || 'Attached file';
+      item.appendChild(name);
+      attachmentList.appendChild(item);
+    });
+    bubble.appendChild(attachmentList);
+  }
+  return bubble;
+}
+
 function renderStoredChat(messages) {
   const history = document.getElementById('chat-history');
   const thread = history?.querySelector('.chat-thread-container');
@@ -6161,7 +6362,7 @@ function renderStoredChat(messages) {
       userElement.className = 'chat-msg user';
       userElement.dataset.promptText = message.content;
       userElement.dataset.messageIndex = String(index);
-      userElement.innerHTML = `<div class="msg-bubble">${escapeHtml(message.content)}</div>`;
+      userElement.appendChild(renderUserMessageBubble(message));
       createUserActionBar(userElement, message.content, timestamp);
       thread.appendChild(userElement);
       return;
@@ -6217,7 +6418,11 @@ async function loadChatSession(chatId) {
   const chat = await chatApi(`/api/chats/${encodeURIComponent(chatId)}`);
   state.currentChatId = chat.id;
   state.currentChatMessageCount = Array.isArray(chat.messages) ? chat.messages.length : 0;
-  state.chatMessages = (chat.messages || []).map((message) => ({ role: message.role, content: message.content }));
+  state.chatMessages = (chat.messages || []).map((message) => ({
+    role: message.role,
+    content: message.content,
+    ...(Array.isArray(message.attachments) && message.attachments.length ? { attachments: message.attachments } : {}),
+  }));
   localStorage.setItem('gaia_current_chat_id', chat.id);
   renderStoredChat(chat.messages || []);
   renderChatList();
@@ -6256,8 +6461,7 @@ async function createNewChat() {
       input.style.height = '24px';
       input.focus();
     }
-    const sendButton = document.getElementById('btn-send-chat');
-    if (sendButton) sendButton.disabled = true;
+    updateChatSendButton();
     updateHeroGreeting(true);
     const panel = document.getElementById('chat-history-panel');
     if (panel) panel.hidden = true;
@@ -6615,9 +6819,7 @@ function initPlayground() {
     input.addEventListener('input', () => {
       input.style.height = 'auto';
       input.style.height = Math.min(input.scrollHeight, 180) + 'px';
-      if (sendBtn) {
-        sendBtn.disabled = !input.value.trim() || state.isStreaming;
-      }
+      updateChatSendButton();
     });
 
     input.addEventListener('keydown', (e) => {
@@ -6628,6 +6830,20 @@ function initPlayground() {
           sendChatMessage();
         }
       }
+    });
+
+    input.addEventListener('paste', (event) => {
+      const clipboard = event.clipboardData;
+      if (!clipboard) return;
+      const files = Array.from(clipboard.files || []);
+      for (const item of Array.from(clipboard.items || [])) {
+        if (item.kind !== 'file') continue;
+        const file = item.getAsFile();
+        if (file && !files.includes(file)) files.push(file);
+      }
+      if (!files.length) return;
+      event.preventDefault();
+      addChatAttachments(files);
     });
   }
 
@@ -6657,7 +6873,7 @@ function initPlayground() {
         input.value = prompt;
         input.focus();
         input.dispatchEvent(new Event('input', { bubbles: true }));
-        if (sendBtn) sendBtn.disabled = false;
+        updateChatSendButton();
         input.style.height = 'auto';
         input.style.height = Math.min(input.scrollHeight, 180) + 'px';
       }
@@ -6671,10 +6887,10 @@ function initPlayground() {
   const fileInput = document.getElementById('claude-file-input');
   if (attachBtn && fileInput) {
     attachBtn.addEventListener('click', () => fileInput.click());
-    fileInput.addEventListener('change', (e) => {
-      if (e.target.files && e.target.files.length > 0) {
-        showToast(`Attached ${e.target.files.length} file(s)`, 'info');
-      }
+    fileInput.addEventListener('change', async (event) => {
+      const files = Array.from(event.target.files || []);
+      fileInput.value = '';
+      if (files.length) await addChatAttachments(files);
     });
   }
 
@@ -7913,9 +8129,17 @@ async function retryUserMessage(userMsgEl, userText) {
   const messageIndex = Number.isInteger(storedIndex) && storedIndex >= 0
     ? storedIndex
     : userIdx;
+  const previousMessage = state.chatMessages[messageIndex];
+  const updatedMessage = {
+    role: 'user',
+    content: userText,
+    ...(Array.isArray(previousMessage?.attachments) && previousMessage.attachments.length
+      ? { attachments: previousMessage.attachments }
+      : {}),
+  };
   state.chatMessages = [
     ...state.chatMessages.slice(0, Math.max(0, messageIndex)),
-    { role: 'user', content: userText },
+    updatedMessage,
   ];
   try {
     await persistChatMessages(Math.max(0, messageIndex), [state.chatMessages[Math.max(0, messageIndex)]]);
@@ -8087,18 +8311,32 @@ async function retryChatMessage(promptText, failedAssistantEl = null) {
 
 async function runAssistantStream(assistantMsgEl, bubbleEl, loaderObj, userText, modality) {
   const history = document.getElementById('chat-history');
-  const input = document.getElementById('chat-input');
-  const sendBtn = document.getElementById('btn-send-chat');
 
   state.isStreaming = true;
-  if (sendBtn) sendBtn.disabled = true;
+  updateChatSendButton();
 
   const systemPrompt = document.getElementById('system-prompt-input')?.value.trim();
   const messagesPayload = [];
   if (systemPrompt) {
     messagesPayload.push({ role: 'system', content: systemPrompt });
   }
-  messagesPayload.push(...state.chatMessages);
+  state.chatMessages.forEach((message) => {
+    const attachments = Array.isArray(message.attachments) ? message.attachments : [];
+    if (message.role !== 'user' || attachments.length === 0) {
+      messagesPayload.push({ role: message.role, content: message.content });
+      return;
+    }
+
+    const parts = [{ type: 'text', text: message.content || '' }];
+    attachments.forEach((attachment) => {
+      if (attachment.mime?.startsWith('image/') && /^data:image\/(?:png|jpe?g|gif|webp);base64,/i.test(attachment.text || '')) {
+        parts.push({ type: 'image_url', image_url: { url: attachment.text } });
+      } else {
+        parts.push({ type: 'text', text: `\n\n[Attached file: ${attachment.name}]\n${attachment.text}` });
+      }
+    });
+    messagesPayload.push({ role: message.role, content: parts });
+  });
 
   const temperature = parseFloat(document.getElementById('temp-range')?.value || 0.7);
   const thinkingBudget = parseInt(document.getElementById('thinking-budget-range')?.value || 0, 10);
@@ -8147,7 +8385,7 @@ async function runAssistantStream(assistantMsgEl, bubbleEl, loaderObj, userText,
       const elapsed = Math.round(performance.now() - startTime);
       createResponseActionBar(assistantMsgEl, `Error: ${errText}`, userText, state.selectedModel, elapsed, new Date());
       state.isStreaming = false;
-      if (sendBtn) sendBtn.disabled = false;
+      updateChatSendButton();
       return;
     }
 
@@ -8359,17 +8597,23 @@ async function runAssistantStream(assistantMsgEl, bubbleEl, loaderObj, userText,
     createResponseActionBar(assistantMsgEl, `Stream Failed: ${err.message}`, userText, state.selectedModel, elapsed, new Date());
   } finally {
     state.isStreaming = false;
-    if (sendBtn && input) sendBtn.disabled = !input.value.trim();
+    updateChatSendButton();
     history.scrollTop = history.scrollHeight;
   }
 }
 
 async function sendChatMessage() {
   if (state.isStreaming) return;
+  if (state.pendingAttachmentReads) {
+    showToast('Wait for attachments to finish loading before sending.', 'warning');
+    return;
+  }
 
   const input = document.getElementById('chat-input');
-  const userText = input.value.trim();
-  if (!userText) return;
+  const typedText = input.value.trim();
+  const attachments = state.pendingAttachments.slice();
+  if (!typedText && !attachments.length) return;
+  const userText = typedText || 'Please analyze the attached file(s).';
 
   try {
     if (state.chatSessionsReady) await state.chatSessionsReady;
@@ -8405,19 +8649,27 @@ async function sendChatMessage() {
   userMsgEl.className = 'chat-msg user';
   userMsgEl.dataset.promptText = userText;
   userMsgEl.dataset.messageIndex = String(state.chatMessages.length);
-  userMsgEl.innerHTML = `<div class="msg-bubble">${escapeHtml(userText)}</div>`;
+  const userMessage = {
+    role: 'user',
+    content: userText,
+    ...(attachments.length ? { attachments } : {}),
+  };
+  userMsgEl.appendChild(renderUserMessageBubble(userMessage));
   createUserActionBar(userMsgEl, userText, new Date());
   thread.appendChild(userMsgEl);
 
   const isFirstMessage = !state.chatMessages.some((message) => message.role === 'user' || message.role === 'assistant');
   const saveFromIndex = state.currentChatMessageCount;
-  state.chatMessages.push({ role: 'user', content: userText });
+  state.chatMessages.push(userMessage);
   try {
-    await persistChatMessages(saveFromIndex, [{ role: 'user', content: userText }]);
+    await persistChatMessages(saveFromIndex, [userMessage]);
+    state.pendingAttachments = [];
+    renderPendingAttachments();
+    updateChatSendButton();
   } catch (error) {
     state.chatMessages.pop();
     userMsgEl.remove();
-    input.value = userText;
+    input.value = typedText;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     showToast(`Could not save your message: ${error.message}`, 'error', 6000);
     return;

@@ -82,7 +82,7 @@ if not exist "%GAIA_DIR%\.venv\Scripts\python.exe" (
 )
 
 :: Verify dependencies
-"%PYTHON_EXE%" %PYTHON_ARGS% -c "import starlette, uvicorn, httpx, curl_cffi" >nul 2>&1
+"%PYTHON_EXE%" %PYTHON_ARGS% -c "import starlette, uvicorn, httpx, curl_cffi, pypdf" >nul 2>&1
 if errorlevel 1 (
     echo [*] Installing required Project Gaia dependencies from requirements.txt...
     "%PYTHON_EXE%" %PYTHON_ARGS% -m pip install -r "%ROOT_DIR%requirements.txt"

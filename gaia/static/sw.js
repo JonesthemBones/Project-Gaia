@@ -70,10 +70,15 @@ self.addEventListener('fetch', (event) => {
   if (req.mode === 'navigate' || req.headers.get('Accept')?.includes('text/html')) {
     event.respondWith(
       fetch(req).catch(async () => {
-        const cached = await caches.match(req);
-        if (cached) return cached;
-        const offline = await caches.match(OFFLINE_URL);
-        return offline || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
+        try {
+          const cached = await caches.match(req);
+          if (cached) return cached;
+          const offline = await caches.match(OFFLINE_URL);
+          if (offline) return offline;
+        } catch (error) {
+          console.warn('[SW] Navigation cache lookup failed:', error);
+        }
+        return new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
       })
     );
     return;
@@ -89,12 +94,24 @@ self.addEventListener('fetch', (event) => {
         return fetch(req).then((res) => {
           if (res.status === 200) {
             const clone = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+            caches.open(CACHE_NAME)
+              .then((cache) => cache.put(req, clone))
+              .catch((error) => console.warn('[SW] Could not cache static asset:', error));
           }
           return res;
-        }).catch(async () => {
-          return (await caches.match(url.pathname)) || new Response('Asset offline', { status: 503 });
+        }).catch(async (error) => {
+          try {
+            const cached = await caches.match(url.pathname);
+            if (cached) return cached;
+          } catch (cacheError) {
+            console.warn('[SW] Static asset cache lookup failed:', cacheError);
+          }
+          console.warn('[SW] Static asset unavailable:', req.url, error);
+          return new Response('Asset offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
         });
+      }).catch((error) => {
+        console.warn('[SW] Static asset request failed:', req.url, error);
+        return new Response('Asset offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
       })
     );
     return;
@@ -106,11 +123,20 @@ self.addEventListener('fetch', (event) => {
       const fetchPromise = fetch(req).then((networkRes) => {
         if (networkRes.status === 200) {
           const clone = networkRes.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          caches.open(CACHE_NAME)
+            .then((cache) => cache.put(req, clone))
+            .catch((error) => console.warn('[SW] Could not cache resource:', error));
         }
         return networkRes;
-      }).catch(() => cached);
+      }).catch((error) => {
+        if (cached) return cached;
+        console.warn('[SW] Resource unavailable:', req.url, error);
+        return new Response('Resource offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
+      });
       return cached || fetchPromise;
+    }).catch((error) => {
+      console.warn('[SW] Resource cache lookup failed:', req.url, error);
+      return new Response('Resource unavailable', { status: 503, headers: { 'Content-Type': 'text/plain' } });
     })
   );
 });

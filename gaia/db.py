@@ -1653,7 +1653,8 @@ TITLE_SOURCES = ("auto", "model", "user")
 MAX_MESSAGE_CHARS = 25_000_000  # generated images arrive inline as base64 data URIs
 MAX_MESSAGES_PER_SAVE = 2000
 MAX_ATTACHMENTS_PER_MESSAGE = 10
-MAX_ATTACHMENT_CHARS = 2_000_000
+MAX_ATTACHMENT_CHARS = 12_000_000
+MAX_ATTACHMENTS_TOTAL_CHARS = 20_000_000
 
 
 def _clean_chat_title(title: Optional[str]) -> str:
@@ -1781,6 +1782,7 @@ def _clean_attachments(value: Any, offset: int) -> Optional[str]:
     if not isinstance(value, list) or len(value) > MAX_ATTACHMENTS_PER_MESSAGE:
         raise ValueError(f"message {offset}: attachments must be a list of at most {MAX_ATTACHMENTS_PER_MESSAGE} items")
     cleaned = []
+    total_chars = 0
     for item in value:
         if not isinstance(item, dict):
             raise ValueError(f"message {offset}: each attachment must be an object")
@@ -1789,6 +1791,9 @@ def _clean_attachments(value: Any, offset: int) -> Optional[str]:
             raise ValueError(f"message {offset}: attachment name must be a non-empty string")
         if not isinstance(text, str) or len(text) > MAX_ATTACHMENT_CHARS:
             raise ValueError(f"message {offset}: attachment text must be a string of at most {MAX_ATTACHMENT_CHARS} characters")
+        total_chars += len(text)
+        if total_chars > MAX_ATTACHMENTS_TOTAL_CHARS:
+            raise ValueError(f"message {offset}: attachment data exceeds the {MAX_ATTACHMENTS_TOTAL_CHARS} character total limit")
         cleaned.append({
             "name": name.strip()[:255],
             "mime": mime[:100] if isinstance(mime, str) else "text/plain",
